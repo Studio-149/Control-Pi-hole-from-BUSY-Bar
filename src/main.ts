@@ -7,8 +7,8 @@ import type { Blocking, Config, Problem, Summary } from "./pihole.ts";
 
 type Elements=Parameters<typeof device.DisplayDraw>[0]["elements"];
 type Command={enabled:boolean;seconds:number|null};
-type View="home"|"menu"|"custom"|"confirm"|"setup";
-const green="#76F59BFF", amber="#FFD48BFF", red="#FF5252FF", slate="#B9CCD7FF";
+type View="home"|"menu"|"duration"|"custom"|"confirm"|"setup";
+const green="#4FAE78FF", amber="#FFD48BFF", red="#FF5252FF", slate="#B9CCD7FF";
 const white="#FFFFFFFF", grey="#B8B8B8FF", black="#000000FF";
 const cards=[
  {mark:"Q",label:"TOTAL QUERIES",ink:"#7DE9FFFF",bg:"#093544FF"},
@@ -23,9 +23,14 @@ const grouped=(x:number|null|undefined)=>{
 };
 const pad=(n:number)=>n<10?"0"+n:String(n);
 const remaining=(secs:number)=>secs>=3600?Math.floor(secs/3600)+"h "+pad(Math.floor(secs%3600/60))+"m":Math.floor(secs/60)+":"+pad(secs%60);
-const wrap=(i:number,n:number)=>(i+n)%n;
-const actions=["Enable blocking","Pause 30 sec","Pause 2 min","Pause 5 min","Pause 15 min","Custom pause","Pause until resumed","Refresh status","Setup help"];
-const times=[0,30,120,300,900];
+const wrap=(i:number,n:number)=>((i%n)+n)%n;
+const actions=["Choose pause duration","Enable blocking","Refresh status","Setup help"];
+const durations=["30 seconds","Custom duration","2 minutes","5 minutes","15 minutes","Until resumed"];
+const times=[30,0,120,300,900,null];
+const frontActions=["SET TIME","ENABLE","REFRESH","SETUP"];
+const frontDurations=["30 SEC","CUSTOM","2 MIN","5 MIN","15 MIN","UNTIL ON"];
+const frontReview=(command:Command|undefined)=>command?.enabled?"ENABLE?":command?.seconds===null?"UNTIL ON?":
+ command?.seconds===undefined?"PAUSE?":command.seconds<60?command.seconds+" SEC?":Math.ceil(command.seconds/60)+" MIN?";
 const errorLines:Record<Problem, string[]> = {
   "SETUP":["Open your BAR's Web UI","Apps > Control Pi-hole","Set dashboard URL/password","START  Reload and test"],
   "BAD URL":["Use an explicit http(s) URL","No query, login or fragment","Edit in BAR Web UI > Apps","START  Reload and test"],
@@ -37,6 +42,7 @@ const errorLines:Record<Problem, string[]> = {
   "WAIT & RETRY":["Pi-hole rate-limited the Bar","Wait before retrying","No change assumed","START  Read-only retry"]
 };
 let view:View="home", selected=0, minutes=10, queued:Command|undefined, acceptedCommand:Command|undefined;
+let durationIndex=0, durationBack:View="home", confirmBack:View="home";
 let cfg:Config|undefined, client:ReturnType<typeof api>|undefined;
 let status:Blocking|undefined, since=0, lastStats=0;
 let metrics:Summary|undefined, pauseMeter:PauseMeter|undefined;
@@ -101,7 +107,7 @@ function refresh(withSettings=false){if(withSettings)settingsLoad=true;if(busy){
 function xpm(rows:string[], palette:string[]){
  return ["! XPM2",rows[0].length+" "+rows.length+" "+palette.length+" 1",...palette,...rows].join("\n");
 }
-function tileBitmap(tiles:boolean, stale:boolean){
+function tileBitmap(tiles:boolean, stale:boolean, framed=false){
  const rows:string[]=[];
  for(let y=0;y<15;y++){
   if(tiles&&(y<7||y>=8)){
@@ -109,9 +115,13 @@ function tileBitmap(tiles:boolean, stale:boolean){
    rows.push((stale?"s":String(row)).repeat(35)+"."+(stale?"s":String(row+1)).repeat(35)+".");
   }else rows.push(".".repeat(72));
  }
- return xpm(rows,[". c #000000","s c #222222",...cards.map((c,i)=>i+" c "+c.bg.slice(0,7))]);
+ if(framed){
+  rows[0]="g".repeat(72);
+  for(let i=1;i<rows.length;i++)rows[i]="g"+rows[i].slice(1,71)+"g";
+ }
+ return xpm(rows,[". c #000000","s c #222222","g c "+green.slice(0,7),...cards.map((c,i)=>i+" c "+c.bg.slice(0,7))]);
 }
-const tileLayers=[tileBitmap(false,false),tileBitmap(true,false),tileBitmap(true,true)];
+const tileLayers=[tileBitmap(false,false),tileBitmap(true,false),tileBitmap(true,true),tileBitmap(true,false,true)];
 const band=(pixels:string,tint:string)=>xpm([pixels],[". c #000000","e c "+tint.slice(0,7)]);
 const fullBand="e".repeat(72);
 const onBand=band(fullBand,green), offBand=band(fullBand,red), neutralBand=band(fullBand,slate);
@@ -134,10 +144,10 @@ function snapshot():Elements{
  const tileFront=view==="home"&&!!status&&!!metrics;
  const values=[short(metrics?.total),short(metrics?.blocked),metrics?.percent==null?"--":metrics.percent.toFixed(1)+"%",short(metrics?.gravity)];
  const precise=[grouped(metrics?.total),grouped(metrics?.blocked),values[2],grouped(metrics?.gravity)];
- const frontAction=view==="menu"?(selected===0?"ENABLE":"ACTIONS"):view==="confirm"?(queued?.enabled?"ENABLE?":"PAUSE?"):undefined;
+ const frontAction=view==="menu"?frontActions[selected]:view==="duration"?frontDurations[durationIndex]:view==="confirm"?frontReview(queued):undefined;
  const miniTitle=frontAction??title;
  const e:Elements=[
-  {type:"xpmbitmap",id:"front-layer",x:0,y:0,data:tileLayers[tileFront?stale?2:1:0],z_index:0},
+  {type:"xpmbitmap",id:"front-layer",x:0,y:0,data:tileLayers[tileFront?stale?2:status?.enabled?3:1:0],z_index:0},
   {type:"xpmbitmap",id:"status-strip",x:0,y:15,data:strip,z_index:1},
   {type:"text",id:"state",text:tileFront?" ":view==="custom"?minutes+" MIN":view==="setup"?"SETUP":miniTitle,font:miniTitle.length<9&&view==="home"?"bold":"small",x:36,y:miniTitle.length<9&&view==="home"?2:5,align:"top_mid",color:tint,z_index:2},
   {type:"rectangle",id:"rear-bg",display:"back",x:0,y:0,width:148,height:80,fill:"solid",fill_colors:[black],border_width:0,z_index:0}
@@ -145,13 +155,13 @@ function snapshot():Elements{
  const frontText=(id:string,text:string,x:number,y:number,color:string,right=false)=>e.push({
    type:"text",id,text:text||" ",font:"small",x,y,align:right?"top_right":"top_left",color,z_index:3});
  for(let i=0;i<4;i++){
-   const x=i%2*36, y=i<2?0:8, card=cards[i];
+   const x=i%2*36, y=i<2?1:8, card=cards[i];
    frontText("fl"+i,tileFront?card.mark:"",x+2,y,card.ink);
    frontText("fv"+i,tileFront?values[i]:"",x+33,y,stale?grey:white,true);
  }
  const line=(id:string,text:string,y:number,color=grey,x=3, right=false,bold=false)=>e.push({type:"text",id,display:"back",text:text||" ",font:bold?"bold":"small",color,x,y,align:right?"top_right":"top_left",z_index:2});
  const rule=(id:string,x:number,y:number,width:number,height:number,color:string)=>e.push({type:"rectangle",id,display:"back",x,y,width,height,fill:"solid",fill_colors:[color],border_width:0,z_index:1});
- const header=view==="setup"||!status&&!loading?"CONNECT PI-HOLE":view==="menu"?"BLOCKING ACTIONS":view==="confirm"?"CONFIRM CHANGE":view==="custom"?"CUSTOM PAUSE":"OVERVIEW";
+ const header=view==="setup"||!status&&!loading?"CONNECT PI-HOLE":view==="menu"?"BLOCKING ACTIONS":view==="duration"?"PAUSE DURATION":view==="confirm"?"CONFIRM CHANGE":view==="custom"?"CUSTOM PAUSE":"OVERVIEW";
  line("rear-head",header,2,white,3,false,true);
  line("rear-page",nativeHome?title:"",4,nativeHome&&!stale?white:grey,144,true);
  rule("rear-rule",3,16,141,1,"#484848FF");
@@ -164,6 +174,11 @@ function snapshot():Elements{
  }
  if(view==="setup"||!status&&!loading&&view==="home"){ui(errorLines[lastIssue??"SETUP"]);line("rear-foot","BACK  Exit",70,grey);}
  else if(view==="menu"){ui(["> "+actions[selected],"  "+actions[wrap(selected+1,actions.length)],"  "+actions[wrap(selected+2,actions.length)],"TURN Select / OK Open"]);line("rear-foot","BACK  Cancel",70);}
+ else if(view==="duration"){
+  ui(["> "+durations[durationIndex], "  "+durations[wrap(durationIndex+1,durations.length)],
+      "  "+durations[wrap(durationIndex+2,durations.length)], "TURN Choose / OK Review"]);
+  line("rear-foot","BACK  Cancel",70);
+ }
  else if(view==="confirm"){
   ui([queued?.enabled?"Enable DNS blocking":queued?.seconds===null?"Pause until resumed":"Pause "+remaining(queued?.seconds??0),
       queued?.seconds===null&&!queued?.enabled?"No automatic restart":"Applies to this Pi-hole","OK  Confirm","BACK  Do not change"]);
@@ -171,7 +186,7 @@ function snapshot():Elements{
  } else if(view==="custom"){ui([minutes+" minutes","TURN  Change duration","START  Step 15 minutes","OK  Review pause"]);line("rear-foot","BACK  Cancel",70);}
  else{
    ui(["","","",""]);
-   line("rear-foot",stale?"Stale / "+Math.floor((now-since)/1000)+"s  START Retry":now<noticeUntil?notice:statsIssue?"Stats unavailable":status&&!status.enabled?"START Enable / OK Actions":"OK Actions",70,now<noticeUntil?white:grey);
+   line("rear-foot",stale?"Stale / "+Math.floor((now-since)/1000)+"s  START Retry":now<noticeUntil?notice:statsIssue?"Stats unavailable":status&&!status.enabled?"START Enable / OK Actions":"START Pause / OK Actions",70,now<noticeUntil?white:grey);
  }
  return e;
 }
@@ -201,9 +216,12 @@ function finish(){
  // Do not wait on a remote request to exit. If idle, release the session.
  if(!busy&&client)void client.logout();
 }
+function chooseDuration(back:View){durationBack=back;durationIndex=0;view="duration";}
+function review(command:Command, back:View){queued=command;confirmBack=back;view="confirm";}
 function handle(ev:BusyInputEvent){
  if(ev.key==="encoder"){
   if(view==="menu")selected=wrap(selected+ev.delta,actions.length);
+  else if(view==="duration")durationIndex=wrap(durationIndex+ev.delta,durations.length);
   else if(view==="custom")minutes=Math.min(1440,Math.max(1,minutes+ev.delta*(Date.now()<ignoreUntil?15:1)));
   else return;
   paint();return;
@@ -213,13 +231,16 @@ function handle(ev:BusyInputEvent){
   if(changeInFlight||acceptedCommand)return;
   if(view==="home"){finish();return;}
   if(view==="menu"||view==="setup")view="home";
-  else{queued=undefined;view="menu";}
+  else if(view==="duration")view=durationBack;
+  else if(view==="custom")view="duration";
+  else{queued=undefined;view=confirmBack;}
   paint();return;
  }
  if(ev.key==="start"){
   if(view==="custom"){ignoreUntil=Date.now()+4000;noticeFor("Step: 15 minutes");}
-  else if(view==="home"&&status&&!status.enabled&&!lastIssue&&Date.now()-since<=21000&&!changeInFlight&&!acceptedCommand){
-   queued={enabled:true,seconds:null};view="confirm";
+  else if(view==="home"&&status&&!lastIssue&&Date.now()-since<=21000&&!changeInFlight&&!acceptedCommand){
+   if(status.enabled)chooseDuration("home");
+   else review({enabled:true,seconds:null},"home");
   }else if(view==="setup"||view==="home")refresh(true);
   paint();return;
  }
@@ -227,13 +248,16 @@ function handle(ev:BusyInputEvent){
  if(view==="setup"){refresh(true);return;}
  if(view==="home"){
   if(!status){view="setup";refresh(true);}
-  else{view="menu";selected=status.enabled?1:0;}
+  else{view="menu";selected=status.enabled?0:1;}
  }else if(view==="menu"){
-  if(selected===7){view="home";refresh(true);}
-  else if(selected===8){view="setup";}
-  else if(selected===5){view="custom";minutes=10;ignoreUntil=0;}
-  else{queued={enabled:selected===0,seconds:selected===0||selected===6?null:times[selected]};view="confirm";}
- }else if(view==="custom"){queued={enabled:false,seconds:minutes*60};view="confirm";}
+  if(selected===0)chooseDuration("menu");
+  else if(selected===1)review({enabled:true,seconds:null},"menu");
+  else if(selected===2){view="home";refresh(true);}
+  else view="setup";
+ }else if(view==="duration"){
+  if(durationIndex===1){view="custom";minutes=10;ignoreUntil=0;}
+  else review({enabled:false,seconds:times[durationIndex]},"duration");
+ }else if(view==="custom")review({enabled:false,seconds:minutes*60},"custom");
  else if(queued){
    const command=queued;queued=undefined;view="home";
    if(busy){acceptedCommand=command;noticeFor("Queued: checking status");}

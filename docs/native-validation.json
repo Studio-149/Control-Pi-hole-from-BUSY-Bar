@@ -9,9 +9,13 @@
     "read-only setup leaves blocking untouched",
     "turning the wheel at home leaves the dashboard unchanged",
     "dashboard wheel motion never sends a blocking command",
+    "Start opens duration selection without writing",
+    "front changes from the preset to Custom as the wheel turns",
+    "front returns to the first preset on reverse",
+    "Back from review returns to the duration picker",
     "Back cancels confirmation",
     "30-second pause sent exactly once",
-    "blocking on shows a solid green edge",
+    "blocking on shows a complete soft green outline",
     "timed pause shows discrete amber segments",
     "segments drain without moving the wheel or making another write",
     "countdown never sends a blocking command",
@@ -48,5 +52,5 @@
       "timer": null
     }
   ],
-  "packageBytes": 13677
+  "packageBytes": 13961
 }

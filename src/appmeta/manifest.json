@@ -2,7 +2,7 @@
   "format_version": 1,
   "id": "dev.studio149.piholecontrol",
   "name": "Control Pi-hole",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "api_version": "27.16.0",
   "description": "Direct Pi-hole v6 status, statistics and blocking controls.",
   "author": "Studio 149",

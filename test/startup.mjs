@@ -41,7 +41,7 @@ try {
  const screen=async()=>Buffer.from(await(await get('/api/screen?display=0')).text(),'base64');
  const bottom=Buffer.from(Array.from({length:72},()=>[215,204,185]).flat());
  const cue=b=>b.subarray(-216).equals(bottom);
- const live=b=>!b.subarray(0,3).equals(b.subarray(108,111)) && b.subarray(0,3).some(Boolean) && b.subarray(108,111).some(Boolean);
+ const live=b=>!b.subarray(246,249).equals(b.subarray(354,357)) && b.subarray(246,249).some(Boolean) && b.subarray(354,357).some(Boolean);
  let stopped;
  async function samples(label,appId,n){
   const out=[];

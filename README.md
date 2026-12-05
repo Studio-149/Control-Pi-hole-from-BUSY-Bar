@@ -4,7 +4,7 @@ A standalone, third-party Pi-hole v6 dashboard and blocking controller for BUSY 
 
 ![Original front and rear launcher icons](docs/control-pi-hole-icons.png)
 
-**Status:** 0.7.0 release candidate. Not yet in the BUSY Catalog.
+**Status:** 0.8.0 release candidate. Not yet in the BUSY Catalog.
 
 ## Connect
 
@@ -17,9 +17,9 @@ A standalone, third-party Pi-hole v6 dashboard and blocking controller for BUSY 
 ## Use it
 
 - **Turn the wheel** within the action menu or duration picker. The overview stays on the four useful stats. The app does not fetch or display client names, domain rankings, or query history.
-- **Press the wheel** for actions. Review, then confirm **Enable blocking**, a **30-second, 2-, 5-, or 15-minute pause**, a **custom pause** (1–1,440 minutes), or **Pause until resumed**. When blocking is off, **Start/Pause → press the wheel** is the shortcut to review and confirm enabling it. Back cancels without sending a change. Start/Pause in the custom picker enables 15-minute detents for four seconds; otherwise each detent is one minute.
+- **Press Start/Pause** when blocking is on to open **Pause Duration**. Turn to choose a preset (30 seconds, 2, 5 or 15 minutes), a custom duration (1–1,440 minutes), or **Until resumed**. Press the wheel once to review and again to confirm. When blocking is off, **Start/Pause → press the wheel** reviews and confirms enabling it. Pressing the wheel from the dashboard opens all actions. Back cancels without sending a change. Start/Pause in the custom picker enables 15-minute detents for four seconds; otherwise each detent is one minute.
 - Pi-hole performs the pause, not the Bar. A timed pause expires even if the Bar is off. DNS stays running. An indefinite pause has no automatic restart. To change the duration of a pause already in progress, resume blocking first; the app never silently restarts another timer.
-- The overview shows the same four stats on both displays: total queries, blocked queries, blocked percentage and domains on lists. The front abbreviates numbers to fit. The front keeps all four tiles visible when blocking is off. A solid green edge means blocking is active, a solid red edge means blocking is off until enabled, and 12 amber segments drain during a timed pause. For an existing timer, the segments are relative to the time remaining when the app first sees it. The rear shows the explicit blocking status and countdown. If disconnected, cached front stats are dimmed and the rear marks them stale. The app re-reads confirmed state after a change and checks for external changes while open. A lost write acknowledgement is reconciled, not automatically retried. No background monitoring while the app is closed.
+- The overview shows the same four stats on both displays: total queries, blocked queries, blocked percentage and domains on lists. The front abbreviates numbers to fit. The front keeps all four tiles visible when blocking is off. A soft green outline means blocking is active, a solid red edge means blocking is off until enabled, and 12 amber segments drain during a timed pause. For an existing timer, the segments are relative to the time remaining when the app first sees it. The rear shows the explicit blocking status and countdown. If disconnected, cached front stats are dimmed and the rear marks them stale. The app re-reads confirmed state after a change and checks for external changes while open. A lost write acknowledgement is reconciled, not automatically retried. No background monitoring while the app is closed.
 
 Settings stay on your Bar. Pi-hole statistics and hostnames are read in memory, not shipped to Studio 149. Synthetic data is used for testing and gallery captures.
 
