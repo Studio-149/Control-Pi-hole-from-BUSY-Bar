@@ -53,3 +53,7 @@
 - Softer green wraps all four front edges when blocking is active. The numbers remain clear inside it; red and amber keep their previous meaning. Frame pixels are in a precomputed retained image and add no polling.
 - Start/Pause opens the duration picker while blocking is active. Front and rear update with the wheel; pressing OK reviews before a second press confirms. Back returns to the preceding screen. Custom duration is visible without scrolling through all presets.
 - Typecheck, 12 focused checks, 32 native emulator checks and 54 local Catalog preflight checks passed. On the physical Bar, all four edges matched the new green, Start opened duration selection in 388 ms, and the wheel updated both screens. Action menu entry and Back were verified on hardware; no household blocking change was sent.
+
+## 0.8.1: dimmer status edge
+
+- Reduced just the green and red status pixels; tile text, menu labels, amber countdown, and device-wide brightness are unchanged. Typecheck, 12 focused checks, 32 native emulator checks (including exact status colors), and 54 local Catalog checks passed.

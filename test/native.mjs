@@ -67,8 +67,8 @@ try{
  await wait(700);await shot('06-timed-pause');
  const withoutStatus=frame=>Buffer.concat(Array.from({length:14},(_,y)=>frame.subarray((y+1)*216+3,(y+2)*216-3)));
  const edge=frame=>frame.subarray(72*15*3);
- const isRed=p=>p[2]>200 && p[1]<120 && p[0]<120;
- const isGreen=p=>p.equals(Buffer.from([120,174,79]));
+ const isRed=p=>p.equals(Buffer.from([52,52,135]));
+ const isGreen=p=>p.equals(Buffer.from([60,87,40]));
  const lit=frame=>Array.from({length:72},(_,x)=>edge(frame).subarray(x*3,x*3+3)).filter(p=>p.some(Boolean)).length;
  const flat=(frame,test)=>Array.from({length:72},(_,x)=>edge(frame).subarray(x*3,x*3+3)).every(test);
  const perimeter=Array.from({length:16*72},(_,i)=>i).filter(i=>i<72||i>=15*72||i%72===0||i%72===71);

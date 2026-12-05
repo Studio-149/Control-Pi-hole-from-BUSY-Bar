@@ -9,6 +9,7 @@ type Elements=Parameters<typeof device.DisplayDraw>[0]["elements"];
 type Command={enabled:boolean;seconds:number|null};
 type View="home"|"menu"|"duration"|"custom"|"confirm"|"setup";
 const green="#4FAE78FF", amber="#FFD48BFF", red="#FF5252FF", slate="#B9CCD7FF";
+const edgeGreen="#28573CFF", edgeRed="#873434FF";
 const white="#FFFFFFFF", grey="#B8B8B8FF", black="#000000FF";
 const cards=[
  {mark:"Q",label:"TOTAL QUERIES",ink:"#7DE9FFFF",bg:"#093544FF"},
@@ -119,12 +120,12 @@ function tileBitmap(tiles:boolean, stale:boolean, framed=false){
   rows[0]="g".repeat(72);
   for(let i=1;i<rows.length;i++)rows[i]="g"+rows[i].slice(1,71)+"g";
  }
- return xpm(rows,[". c #000000","s c #222222","g c "+green.slice(0,7),...cards.map((c,i)=>i+" c "+c.bg.slice(0,7))]);
+ return xpm(rows,[". c #000000","s c #222222","g c "+edgeGreen.slice(0,7),...cards.map((c,i)=>i+" c "+c.bg.slice(0,7))]);
 }
 const tileLayers=[tileBitmap(false,false),tileBitmap(true,false),tileBitmap(true,true),tileBitmap(true,false,true)];
 const band=(pixels:string,tint:string)=>xpm([pixels],[". c #000000","e c "+tint.slice(0,7)]);
 const fullBand="e".repeat(72);
-const onBand=band(fullBand,green), offBand=band(fullBand,red), neutralBand=band(fullBand,slate);
+const onBand=band(fullBand,edgeGreen), offBand=band(fullBand,edgeRed), neutralBand=band(fullBand,slate);
 const timerBands=Array.from({length:DOT_COUNT+1},(_,n)=>band("eee...".repeat(n)+"......".repeat(DOT_COUNT-n),amber));
 function snapshot():Elements{
  // First paint sends only the visible startup cue, not invisible dashboard elements.
