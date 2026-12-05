@@ -58,6 +58,16 @@ try{
  assert.deepEqual(f.writes[0],{blocking:false,timer:30});
  await wait(700);await shot('06-timed-pause');
  const withoutStatus=frame=>frame.subarray(0,72*15*3);
+ const edge=frame=>frame.subarray(72*15*3);
+ const isRed=p=>p[2]>200 && p[1]<120 && p[0]<120;
+ const isGreen=p=>p[1]>200 && p[2]<160;
+ const lit=frame=>Array.from({length:72},(_,x)=>edge(frame).subarray(x*3,x*3+3)).filter(p=>p.some(Boolean)).length;
+ const flat=(frame,test)=>Array.from({length:72},(_,x)=>edge(frame).subarray(x*3,x*3+3)).every(test);
+ ok(flat(active,isGreen),'blocking on shows a solid green edge');
+ const early=await screen();
+ ok(lit(early)>0 && lit(early)<=36,'timed pause shows discrete amber segments');
+ ok(await until(async()=>lit(await screen())<lit(early),5500),'segments drain without moving the wheel or making another write');
+ ok(f.writes.length===1,'countdown never sends a blocking command');
  ok(withoutStatus(await screen()).equals(withoutStatus(active)),'front keeps all four stats during timed pause');
  ok(!(await screen()).equals(active),'front status strip changes for timed pause');
  await cli('app','stop',id);await cli('app','run',id);await wait(1600);
@@ -79,6 +89,7 @@ try{
  assert.deepEqual(f.writes[3],{blocking:false,timer:null});
  await wait(1600);await shot('08-manual-pause');
  ok(withoutStatus(await screen()).equals(withoutStatus(active)),'front keeps all four stats while blocking is manually off');
+ ok(flat(await screen(),isRed),'indefinite pause shows a solid red edge');
  f.fail(true);await key('ok');await key('down',2);await key('ok');await wait(950);await shot('09-offline');ok(f.writes.length===4,'offline refresh sends no blocking change');
  f.fail(false);f.change(false,3);await key('start');await wait(4500);
  ok(await until(async()=> (await screen()).equals(active)),'front automatically recognizes externally resumed blocking');

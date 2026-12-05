@@ -1,13 +1,15 @@
 import { device } from "@shared/device";
 import manifest from "./appmeta/manifest.json";
 import { api, configOf, problem } from "./pihole.ts";
+import { DOT_COUNT, remainingDots, syncPause } from "./pause-meter.ts";
+import type { PauseMeter } from "./pause-meter.ts";
 import type { Blocking, Config, Problem, Summary } from "./pihole.ts";
 
 type Elements=Parameters<typeof device.DisplayDraw>[0]["elements"];
 type Command={enabled:boolean;seconds:number|null};
 type View="home"|"menu"|"custom"|"confirm"|"setup";
 const pageTitles=["Overview","DNS traffic"];
-const green="#76F59BFF", amber="#FFD48BFF", slate="#B9CCD7FF";
+const green="#76F59BFF", amber="#FFD48BFF", red="#FF5252FF", slate="#B9CCD7FF";
 const white="#FFFFFFFF", grey="#B8B8B8FF", black="#000000FF";
 const cards=[
  {mark:"Q",label:"TOTAL QUERIES",ink:"#7DE9FFFF",bg:"#093544FF"},
@@ -39,17 +41,18 @@ const errorLines:Record<Problem, string[]> = {
 let view:View="home", page=0, selected=0, minutes=10, queued:Command|undefined, acceptedCommand:Command|undefined;
 let cfg:Config|undefined, client:ReturnType<typeof api>|undefined;
 let status:Blocking|undefined, since=0, lastStats=0;
-let metrics:Summary|undefined;
+let metrics:Summary|undefined, pauseMeter:PauseMeter|undefined;
 let lastIssue:Problem|undefined, statsIssue=false, busy=false, loading=true, running=true, pendingCheck=false, checking=false, changeInFlight=false;
 let notice="", noticeUntil=0, nextPoll=0, settingsLoad=true, ignoreUntil=0;
 let drawInFlight=false, redraw=false, acknowledged:Record<string,string>={}, drawNext=0, detached=()=>{};
 function noticeFor(text:string){notice=text;noticeUntil=Date.now()+6500;}
-function accept(value:Blocking, detect=true){
+function accept(value:Blocking, detect=true, duration?:number){
  const now=Date.now();
  if(detect&&status&&(status.enabled!==value.enabled || (!value.enabled&& (status.seconds===null)!==(value.seconds===null)) ||
     (!value.enabled&&value.seconds!==null&&status.seconds!==null&&Math.abs(value.seconds-Math.max(0,status.seconds-(now-since)/1000))>18))){
    noticeFor(value.enabled?"Blocking resumed":value.seconds===null?"Paused until resumed":"Timed pause changed");
  }
+ pauseMeter=syncPause(pauseMeter,value.enabled?null:value.seconds,now,duration);
  status=value;since=now;lastIssue=undefined;
 }
 async function requestCycle(command?:Command){
@@ -62,7 +65,7 @@ async function requestCycle(command?:Command){
   if(load){
    const fields=await device.AppsSettingsGet({app_id:manifest.id},{timeout:2000});
    let next:Config;
-   try{next=configOf(fields.values);}catch(e){if(client)await client.logout();cfg=client=undefined;status=metrics=undefined;throw e;}
+   try{next=configOf(fields.values);}catch(e){if(client)await client.logout();cfg=client=undefined;status=metrics=pauseMeter=undefined;throw e;}
    if(!cfg||cfg.base!==next.base||cfg.password!==next.password){
     if(client)await client.logout();
     cfg=next;client=api(next,async(url,method,headers,body)=>{
@@ -70,14 +73,14 @@ async function requestCycle(command?:Command){
       const res=await fetch(url,{method,headers,body,redirect:"manual"});
       return {status:res.status,read:()=>res.text()};
     });
-    status=metrics=undefined; page=0; since=lastStats=0;statsIssue=false;
+    status=metrics=pauseMeter=undefined; page=0; since=lastStats=0;statsIssue=false;
    }
   }
   if(!running)return;
   if(!client)throw Error(lastIssue??"SETUP");
   if(command){
    const receipt=await client.set(command);
-   if(receipt.state)accept(receipt.state,false);
+   if(receipt.state)accept(receipt.state,false,receipt.result==="CONFIRMED"?command.seconds??undefined:undefined);
    else lastIssue="OFFLINE";
    noticeFor(receipt.result==="CONFIRMED"?(command.enabled?"Blocking resumed":command.seconds===null?"Paused until resumed":"Timed pause confirmed"):receipt.result);
   }else accept(await client.state());
@@ -96,11 +99,11 @@ async function requestCycle(command?:Command){
  }
 }
 function refresh(withSettings=false){if(withSettings)settingsLoad=true;if(busy){pendingCheck=true;return;}void requestCycle();}
-// One retained image renders the front tiles and blocking-status edge.
+// Keep the meter separate so a dot change does not resend tile pixels.
 function xpm(rows:string[], palette:string[]){
  return ["! XPM2",rows[0].length+" "+rows.length+" "+palette.length+" 1",...palette,...rows].join("\n");
 }
-function frontLayer(tiles:boolean, stale:boolean, tint:string, dash:number){
+function tileBitmap(tiles:boolean, stale:boolean){
  const rows:string[]=[];
  for(let y=0;y<15;y++){
   if(tiles&&(y<7||y>=8)){
@@ -108,18 +111,20 @@ function frontLayer(tiles:boolean, stale:boolean, tint:string, dash:number){
    rows.push((stale?"s":String(row)).repeat(35)+"."+(stale?"s":String(row+1)).repeat(35)+".");
   }else rows.push(".".repeat(72));
  }
- let edge="";
- for(let i=0;i<12;i++)edge+=(i%dash===0?"e":".").repeat(6);
- rows.push(edge);
- return xpm(rows,[". c #000000","s c #222222","e c "+tint.slice(0,7),
-    ...cards.map((c,i)=>i+" c "+c.bg.slice(0,7))]);
+ return xpm(rows,[". c #000000","s c #222222",...cards.map((c,i)=>i+" c "+c.bg.slice(0,7))]);
 }
+const tileLayers=[tileBitmap(false,false),tileBitmap(true,false),tileBitmap(true,true)];
+const band=(pixels:string,tint:string)=>xpm([pixels],[". c #000000","e c "+tint.slice(0,7)]);
+const fullBand="e".repeat(72);
+const onBand=band(fullBand,green), offBand=band(fullBand,red), neutralBand=band(fullBand,slate);
+const timerBands=Array.from({length:DOT_COUNT+1},(_,n)=>band("eee...".repeat(n)+"......".repeat(DOT_COUNT-n),amber));
 function snapshot():Elements{
  const now=Date.now(), timed=status&&!status.enabled&&status.seconds!==null;
  const seconds=timed?Math.max(0,Math.ceil(status!.seconds!-(now-since)/1000)):0;
  const stale=!!status&&(!!lastIssue||now-since>21000);
  const title=loading?"CONNECT":changeInFlight?"CHANGING":checking?"CHECKING":stale?"OFFLINE":!status?(lastIssue??"CHECKING"):status.enabled?"ACTIVE":timed?(seconds?"PAUSED "+remaining(seconds):"CHECKING"):"OFF MANUAL";
- const tint=stale||!status?slate:status.enabled?green:amber;
+ const tint=stale||!status?slate:status.enabled?green:timed?amber:red;
+ const strip=stale||!status?neutralBand:status.enabled?onBand:timed?timerBands[remainingDots(pauseMeter,now)]:offBand;
  const foot=stale?(notice==="CHECK STATUS"&&now<noticeUntil?"CHECK STATUS / START":"OFFLINE / START Retry"):now<noticeUntil?notice:"TURN Overview / OK Actions";
  const nativeHome=view==="home"&&page===0&&!!status&&!loading;
  const visual=view==="home"&&!!status&&!!metrics;
@@ -128,9 +133,9 @@ function snapshot():Elements{
  const precise=[grouped(metrics?.total),grouped(metrics?.blocked),values[2],grouped(metrics?.gravity)];
  const frontAction=view==="menu"?(selected===0?"ENABLE":"ACTIONS"):view==="confirm"?(queued?.enabled?"ENABLE?":"PAUSE?"):undefined;
  const miniTitle=frontAction??(trafficFront?"DNS TRAFFIC":title);
- const dash=!status||stale||status.enabled||view!=="home"?1:timed?2:3;
  const e:Elements=[
-  {type:"xpmbitmap",id:"front-layer",x:0,y:0,data:frontLayer(tileFront,stale,tint,dash),z_index:0},
+  {type:"xpmbitmap",id:"front-layer",x:0,y:0,data:tileLayers[tileFront?stale?2:1:0],z_index:0},
+  {type:"xpmbitmap",id:"status-strip",x:0,y:15,data:strip,z_index:1},
   {type:"text",id:"state",text:tileFront?" ":view==="custom"?minutes+" MIN":view==="setup"?"SETUP":miniTitle,font:miniTitle.length<9&&view==="home"&&!trafficFront?"bold":"small",x:36,y:trafficFront?1:miniTitle.length<9&&view==="home"?2:5,align:"top_mid",color:tint,z_index:2},
   {type:"rectangle",id:"rear-bg",display:"back",x:0,y:0,width:148,height:80,fill:"solid",fill_colors:[black],border_width:0,z_index:0}
  ];
@@ -178,7 +183,7 @@ function paint(fromClock=false){
   const now=Date.now();
   const secs=status&&!status.enabled&&status.seconds!==null?Math.max(0,Math.ceil(status.seconds-(now-since)/1000)):-1;
   const age=status&&(lastIssue||now-since>21000)?Math.floor((now-since)/1000):-1;
-  const stamp=secs+"/"+age+"/"+(now<noticeUntil)+"/"+(now<drawNext);
+  const stamp=secs+"/"+remainingDots(pauseMeter,now)+"/"+age+"/"+(now<noticeUntil)+"/"+(now<drawNext);
   if(stamp===lastClock&&Object.keys(acknowledged).length>0)return;
   lastClock=stamp;
  }
