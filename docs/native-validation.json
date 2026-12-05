@@ -7,8 +7,8 @@
     "bad credential does not change blocking",
     "read-only setup refresh and summary",
     "read-only setup leaves blocking untouched",
-    "wheel opens aggregate DNS traffic",
-    "wheel wraps directly back to Overview",
+    "turning the wheel at home leaves the dashboard unchanged",
+    "dashboard wheel motion never sends a blocking command",
     "Back cancels confirmation",
     "30-second pause sent exactly once",
     "blocking on shows a solid green edge",
@@ -48,5 +48,5 @@
       "timer": null
     }
   ],
-  "packageBytes": 13887
+  "packageBytes": 13677
 }

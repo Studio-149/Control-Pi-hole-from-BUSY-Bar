@@ -1,0 +1,109 @@
+{
+  "firmware": "1.5.1",
+  "fixture": "synthetic, no blocking writes",
+  "unit": "ms",
+  "measurements": {
+    "minimal firmware app": [
+      {
+        "ack": 3,
+        "first": 299,
+        "dashboard": null,
+        "challenge": null,
+        "login": null,
+        "summary": null
+      },
+      {
+        "ack": 2,
+        "first": 295,
+        "dashboard": null,
+        "challenge": null,
+        "login": null,
+        "summary": null
+      },
+      {
+        "ack": 3,
+        "first": 285,
+        "dashboard": null,
+        "challenge": null,
+        "login": null,
+        "summary": null
+      },
+      {
+        "ack": 2,
+        "first": 317,
+        "dashboard": null,
+        "challenge": null,
+        "login": null,
+        "summary": null
+      }
+    ],
+    "baseline": [
+      {
+        "ack": 0,
+        "first": 507,
+        "dashboard": 700,
+        "challenge": 533,
+        "login": 605,
+        "summary": 660
+      },
+      {
+        "ack": 1,
+        "first": 516,
+        "dashboard": 717,
+        "challenge": 532,
+        "login": 603,
+        "summary": 658
+      },
+      {
+        "ack": 2,
+        "first": 509,
+        "dashboard": 700,
+        "challenge": 535,
+        "login": 606,
+        "summary": 661
+      },
+      {
+        "ack": 1,
+        "first": 513,
+        "dashboard": 726,
+        "challenge": 534,
+        "login": 606,
+        "summary": 662
+      }
+    ],
+    "candidate": [
+      {
+        "ack": 0,
+        "first": 499,
+        "dashboard": 664,
+        "challenge": 511,
+        "login": 544,
+        "summary": 603
+      },
+      {
+        "ack": 1,
+        "first": 518,
+        "dashboard": 656,
+        "challenge": 518,
+        "login": 549,
+        "summary": 607
+      },
+      {
+        "ack": 1,
+        "first": 513,
+        "dashboard": 650,
+        "challenge": 514,
+        "login": 550,
+        "summary": 613
+      },
+      {
+        "ack": 2,
+        "first": 514,
+        "dashboard": 642,
+        "challenge": 514,
+        "login": 549,
+        "summary": 606
+      }
+    ]
+  }
+}

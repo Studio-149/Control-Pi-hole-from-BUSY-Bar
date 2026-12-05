@@ -21,7 +21,7 @@ test('blocking state distinguishes indefinite, timed and malformed',()=>{
 });
 test('summary missing metrics are unknown, not zero',()=>{
  assert.deepEqual(parseSummary({queries:{total:0,percent_blocked:150},clients:{active:3}}),
- {total:0,blocked:null,percent:null,clients:3,gravity:null,cached:null,forwarded:null});
+ {total:0,blocked:null,percent:null,gravity:null});
 });
 function fixture(){
  let status={blocking:'enabled',timer:null as number|null}, auth=false, writes=0, logins=0, logouts=0, protectedReads=0;

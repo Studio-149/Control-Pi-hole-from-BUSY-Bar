@@ -46,11 +46,9 @@ try{
   return Buffer.concat(Array.from({length:15},(_,y)=>rear.subarray(y*80,y*80+45)));
  };
  const overview=await headline();
- await key('up');
- ok(await until(async()=>!(await headline()).equals(overview)),'wheel opens aggregate DNS traffic');
- await shot('03-traffic');
- await key('up');
- ok(await until(async()=>(await headline()).equals(overview)),'wheel wraps directly back to Overview');
+ await key('up',2);await key('down');
+ ok((await headline()).equals(overview)&&(await screen()).equals(active),'turning the wheel at home leaves the dashboard unchanged');
+ ok(f.writes.length===0,'dashboard wheel motion never sends a blocking command');
  await key('ok');await key('ok');await shot('05-confirm');await key('back');
  ok(f.writes.length===0,'Back cancels confirmation');
  await key('ok');await key('ok');

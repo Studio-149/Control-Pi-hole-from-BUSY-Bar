@@ -5,8 +5,7 @@ Stock emulator captures, firmware 1.5.1, with synthetic Pi-hole data and no real
 | Screen | Front · 72×16 | Rear · 160×80 |
 | --- | --- | --- |
 | Connect | ![Setup](screenshots/01-setup-front.png) | ![Setup instructions](screenshots/01-setup-back.png) |
-| Overview | ![Four colored metric tiles](screenshots/02-overview-front.png) | ![Queries, blocked queries and clients](screenshots/02-overview-back.png) |
-| DNS traffic | ![Aggregate traffic](screenshots/03-traffic-front.png) | ![Cached and forwarded counts](screenshots/03-traffic-back.png) |
+| Overview | ![Four colored metric tiles](screenshots/02-overview-front.png) | ![Four aggregate stats and blocking status](screenshots/02-overview-back.png) |
 | Confirm indefinite pause | ![Confirm](screenshots/07-indefinite-confirm-front.png) | ![Explicit indefinite-pause warning](screenshots/07-indefinite-confirm-back.png) |
 | Enable blocking confirmation | ![Enable confirmation](screenshots/06b-enable-confirm-front.png) | ![Blocked action confirmation](screenshots/06b-enable-confirm-back.png) |
 | Timed pause | ![Front tiles with timed-pause edge](screenshots/06-timed-pause-front.png) | ![Confirmed status](screenshots/06-timed-pause-back.png) |

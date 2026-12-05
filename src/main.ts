@@ -8,7 +8,6 @@ import type { Blocking, Config, Problem, Summary } from "./pihole.ts";
 type Elements=Parameters<typeof device.DisplayDraw>[0]["elements"];
 type Command={enabled:boolean;seconds:number|null};
 type View="home"|"menu"|"custom"|"confirm"|"setup";
-const pageTitles=["Overview","DNS traffic"];
 const green="#76F59BFF", amber="#FFD48BFF", red="#FF5252FF", slate="#B9CCD7FF";
 const white="#FFFFFFFF", grey="#B8B8B8FF", black="#000000FF";
 const cards=[
@@ -17,7 +16,6 @@ const cards=[
  {mark:"%",label:"BLOCK RATE",ink:"#FFD487FF",bg:"#403112FF"},
  {mark:"L",label:"ON LISTS",ink:"#8DE8A8FF",bg:"#173A25FF"},
 ];
-const fmt=(x:number|null|undefined)=>x===null||x===undefined?"--":String(x);
 const short=(x:number|null|undefined)=>x===null||x===undefined?"--":x>=1e9?(x/1e9).toFixed(x<1e10?1:0)+"B":x>=1e6?(x/1e6).toFixed(x<1e7?1:0)+"M":x>=1e4?(x/1e3).toFixed(x<1e5?1:0)+"K":String(x);
 const grouped=(x:number|null|undefined)=>{
  if(x===null||x===undefined)return "--";
@@ -38,7 +36,7 @@ const errorLines:Record<Problem, string[]> = {
   "BAD REPLY":["Unexpected or large reply","Check Pi-hole API version","No change assumed","START  Read-only retry"],
   "WAIT & RETRY":["Pi-hole rate-limited the Bar","Wait before retrying","No change assumed","START  Read-only retry"]
 };
-let view:View="home", page=0, selected=0, minutes=10, queued:Command|undefined, acceptedCommand:Command|undefined;
+let view:View="home", selected=0, minutes=10, queued:Command|undefined, acceptedCommand:Command|undefined;
 let cfg:Config|undefined, client:ReturnType<typeof api>|undefined;
 let status:Blocking|undefined, since=0, lastStats=0;
 let metrics:Summary|undefined, pauseMeter:PauseMeter|undefined;
@@ -73,7 +71,7 @@ async function requestCycle(command?:Command){
       const res=await fetch(url,{method,headers,body,redirect:"manual"});
       return {status:res.status,read:()=>res.text()};
     });
-    status=metrics=pauseMeter=undefined; page=0; since=lastStats=0;statsIssue=false;
+    status=metrics=pauseMeter=undefined; since=lastStats=0;statsIssue=false;
    }
   }
   if(!running)return;
@@ -119,38 +117,43 @@ const fullBand="e".repeat(72);
 const onBand=band(fullBand,green), offBand=band(fullBand,red), neutralBand=band(fullBand,slate);
 const timerBands=Array.from({length:DOT_COUNT+1},(_,n)=>band("eee...".repeat(n)+"......".repeat(DOT_COUNT-n),amber));
 function snapshot():Elements{
+ // First paint sends only the visible startup cue, not invisible dashboard elements.
+ if(loading) return [
+  {type:"xpmbitmap",id:"status-strip",x:0,y:15,data:neutralBand,z_index:1},
+  {type:"text",id:"state",text:"CONNECT",font:"bold",x:36,y:2,align:"top_mid",color:slate,z_index:2},
+  {type:"rectangle",id:"rear-bg",display:"back",x:0,y:0,width:148,height:80,fill:"solid",fill_colors:[black],border_width:0,z_index:0},
+  {type:"text",id:"rear-head",display:"back",text:"CONNECT PI-HOLE",font:"bold",x:3,y:2,align:"top_left",color:white,z_index:2}
+ ];
  const now=Date.now(), timed=status&&!status.enabled&&status.seconds!==null;
  const seconds=timed?Math.max(0,Math.ceil(status!.seconds!-(now-since)/1000)):0;
  const stale=!!status&&(!!lastIssue||now-since>21000);
- const title=loading?"CONNECT":changeInFlight?"CHANGING":checking?"CHECKING":stale?"OFFLINE":!status?(lastIssue??"CHECKING"):status.enabled?"ACTIVE":timed?(seconds?"PAUSED "+remaining(seconds):"CHECKING"):"OFF MANUAL";
+ const title=changeInFlight?"CHANGING":checking?"CHECKING":stale?"OFFLINE":!status?(lastIssue??"CHECKING"):status.enabled?"ACTIVE":timed?(seconds?"PAUSED "+remaining(seconds):"CHECKING"):"OFF MANUAL";
  const tint=stale||!status?slate:status.enabled?green:timed?amber:red;
  const strip=stale||!status?neutralBand:status.enabled?onBand:timed?timerBands[remainingDots(pauseMeter,now)]:offBand;
- const foot=stale?(notice==="CHECK STATUS"&&now<noticeUntil?"CHECK STATUS / START":"OFFLINE / START Retry"):now<noticeUntil?notice:"TURN Overview / OK Actions";
- const nativeHome=view==="home"&&page===0&&!!status&&!loading;
- const visual=view==="home"&&!!status&&!!metrics;
- const tileFront=visual&&page===0, trafficFront=visual&&page===1;
+ const nativeHome=view==="home"&&!!status&&!loading;
+ const tileFront=view==="home"&&!!status&&!!metrics;
  const values=[short(metrics?.total),short(metrics?.blocked),metrics?.percent==null?"--":metrics.percent.toFixed(1)+"%",short(metrics?.gravity)];
  const precise=[grouped(metrics?.total),grouped(metrics?.blocked),values[2],grouped(metrics?.gravity)];
  const frontAction=view==="menu"?(selected===0?"ENABLE":"ACTIONS"):view==="confirm"?(queued?.enabled?"ENABLE?":"PAUSE?"):undefined;
- const miniTitle=frontAction??(trafficFront?"DNS TRAFFIC":title);
+ const miniTitle=frontAction??title;
  const e:Elements=[
   {type:"xpmbitmap",id:"front-layer",x:0,y:0,data:tileLayers[tileFront?stale?2:1:0],z_index:0},
   {type:"xpmbitmap",id:"status-strip",x:0,y:15,data:strip,z_index:1},
-  {type:"text",id:"state",text:tileFront?" ":view==="custom"?minutes+" MIN":view==="setup"?"SETUP":miniTitle,font:miniTitle.length<9&&view==="home"&&!trafficFront?"bold":"small",x:36,y:trafficFront?1:miniTitle.length<9&&view==="home"?2:5,align:"top_mid",color:tint,z_index:2},
+  {type:"text",id:"state",text:tileFront?" ":view==="custom"?minutes+" MIN":view==="setup"?"SETUP":miniTitle,font:miniTitle.length<9&&view==="home"?"bold":"small",x:36,y:miniTitle.length<9&&view==="home"?2:5,align:"top_mid",color:tint,z_index:2},
   {type:"rectangle",id:"rear-bg",display:"back",x:0,y:0,width:148,height:80,fill:"solid",fill_colors:[black],border_width:0,z_index:0}
  ];
  const frontText=(id:string,text:string,x:number,y:number,color:string,right=false)=>e.push({
    type:"text",id,text:text||" ",font:"small",x,y,align:right?"top_right":"top_left",color,z_index:3});
  for(let i=0;i<4;i++){
    const x=i%2*36, y=i<2?0:8, card=cards[i];
-   frontText("fl"+i,tileFront?card.mark:trafficFront&&i===2?"C "+short(metrics?.cached):"",x+2,y,card.ink);
-   frontText("fv"+i,tileFront?values[i]:trafficFront&&i===3?"F "+short(metrics?.forwarded):"",x+33,y,stale?grey:white,true);
+   frontText("fl"+i,tileFront?card.mark:"",x+2,y,card.ink);
+   frontText("fv"+i,tileFront?values[i]:"",x+33,y,stale?grey:white,true);
  }
  const line=(id:string,text:string,y:number,color=grey,x=3, right=false,bold=false)=>e.push({type:"text",id,display:"back",text:text||" ",font:bold?"bold":"small",color,x,y,align:right?"top_right":"top_left",z_index:2});
  const rule=(id:string,x:number,y:number,width:number,height:number,color:string)=>e.push({type:"rectangle",id,display:"back",x,y,width,height,fill:"solid",fill_colors:[color],border_width:0,z_index:1});
- const header=view==="setup"||!status&&!loading?"CONNECT PI-HOLE":view==="menu"?"BLOCKING ACTIONS":view==="confirm"?"CONFIRM CHANGE":view==="custom"?"CUSTOM PAUSE":pageTitles[page].toUpperCase();
+ const header=view==="setup"||!status&&!loading?"CONNECT PI-HOLE":view==="menu"?"BLOCKING ACTIONS":view==="confirm"?"CONFIRM CHANGE":view==="custom"?"CUSTOM PAUSE":"OVERVIEW";
  line("rear-head",header,2,white,3,false,true);
- line("rear-page",view==="home"&&status?(nativeHome?title:(page+1)+"/"+pageTitles.length):"",4,nativeHome&&!stale?white:grey,144,true);
+ line("rear-page",nativeHome?title:"",4,nativeHome&&!stale?white:grey,144,true);
  rule("rear-rule",3,16,141,1,"#484848FF");
  const ui=(s:string[])=>{for(let i=0;i<4;i++)line("row"+i,s[i]||"",22+11*i,i===0?white:grey);};
  for(let i=0;i<4;i++){
@@ -166,13 +169,9 @@ function snapshot():Elements{
       queued?.seconds===null&&!queued?.enabled?"No automatic restart":"Applies to this Pi-hole","OK  Confirm","BACK  Do not change"]);
   line("rear-foot","Pi-hole remains online",70);
  } else if(view==="custom"){ui([minutes+" minutes","TURN  Change duration","START  Step 15 minutes","OK  Review pause"]);line("rear-foot","BACK  Cancel",70);}
- else if(page===0){
+ else{
    ui(["","","",""]);
-   line("rear-foot",stale?"Stale / "+Math.floor((now-since)/1000)+"s  START Retry":now<noticeUntil?notice:statsIssue?"Stats unavailable":status&&!status.enabled?"START Enable / OK Actions":fmt(metrics?.clients)+" clients / 24h  OK Actions",70,now<noticeUntil?white:grey);
- }else{
-   ui(["Cached     "+fmt(metrics?.cached),"Forwarded "+fmt(metrics?.forwarded),"Total       "+fmt(metrics?.total),stale?"Stale stats; check connection":"Pi-hole  /  Last 24h"]);
-   line("rear-foot",foot,70);
-
+   line("rear-foot",stale?"Stale / "+Math.floor((now-since)/1000)+"s  START Retry":now<noticeUntil?notice:statsIssue?"Stats unavailable":status&&!status.enabled?"START Enable / OK Actions":"OK Actions",70,now<noticeUntil?white:grey);
  }
  return e;
 }
@@ -206,7 +205,7 @@ function handle(ev:BusyInputEvent){
  if(ev.key==="encoder"){
   if(view==="menu")selected=wrap(selected+ev.delta,actions.length);
   else if(view==="custom")minutes=Math.min(1440,Math.max(1,minutes+ev.delta*(Date.now()<ignoreUntil?15:1)));
-  else if(view==="home"&&status)page=wrap(page+ev.delta,pageTitles.length);
+  else return;
   paint();return;
  }
  if(ev.action!=="short")return;
@@ -236,7 +235,7 @@ function handle(ev:BusyInputEvent){
   else{queued={enabled:selected===0,seconds:selected===0||selected===6?null:times[selected]};view="confirm";}
  }else if(view==="custom"){queued={enabled:false,seconds:minutes*60};view="confirm";}
  else if(queued){
-   const command=queued;queued=undefined;view="home";page=0;
+   const command=queued;queued=undefined;view="home";
    if(busy){acceptedCommand=command;noticeFor("Queued: checking status");}
    else void requestCycle(command);
  }

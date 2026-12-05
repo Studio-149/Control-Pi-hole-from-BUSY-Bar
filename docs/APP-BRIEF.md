@@ -7,9 +7,9 @@ Standalone native BUSY Bar app for an owner's existing Pi-hole v6. The longer re
 ## Interaction
 
 - Front: prominent ACTIVE, OFF with countdown, OFF MANUAL, and OFFLINE/UNKNOWN states. Keep the state recognizable without color alone.
-- Wheel: browse statistics or select a duration/menu action; OK opens/accepts actions; Back cancels or exits. Test the Start/Pause shortcut before finalizing its mapping. No accidental toggle when browsing. Confirm indefinite pauses explicitly.
+- Wheel: select a duration/menu action; OK opens/accepts actions; Back cancels or exits. Test the Start/Pause shortcut before finalizing its mapping. No accidental toggle when browsing. Confirm indefinite pauses explicitly.
 - Offer timed presets and a custom duration, indefinite pause and immediate resume. A server-owned timer must expire independently of the Bar; never stop the DNS service itself.
-- Rear: summary (total/blocked queries, percentage blocked, active clients, blocklist domains), and cached/forwarded counts. Do not fetch query history or named lists; don't treat missing values as zero. Label time windows.
+- Rear: summary (total/blocked queries, percentage blocked, blocklist domains). Do not fetch query history or named lists; don't treat missing values as zero. Label time windows.
 - Announce confirmed changes once while the app runs. Optional sound is a follow-up; never claim background monitoring while the native app is closed. Refresh on launch. Show stale timestamps and distinguish pending/unknown operations from success. After an ambiguous write response, read the current state before retrying.
 
 ## Setup and connection

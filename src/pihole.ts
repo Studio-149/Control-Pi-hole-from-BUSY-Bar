@@ -1,7 +1,7 @@
 export type Problem = "SETUP" | "BAD URL" | "HTTP LOCKED" | "AUTH FAILED" | "OFFLINE" | "NOT PI-HOLE" | "BAD REPLY" | "WAIT & RETRY";
 export type Config = { base: string; password: string };
 export type Blocking = { enabled: boolean; seconds: number | null };
-export type Summary = { total: number | null; blocked: number | null; percent: number | null; clients: number | null; gravity: number | null; cached: number | null; forwarded: number | null };
+export type Summary = { total: number | null; blocked: number | null; percent: number | null; gravity: number | null };;
 type Json = Record<string, unknown>;
 export type Transport = (url: string, method: string, headers: Record<string,string>, body?: string) => Promise<{status: number; read: () => Promise<string>}>;
 const obj = (x: unknown): Json => x && typeof x === "object" && !Array.isArray(x) ? x as Json : {};
@@ -41,7 +41,7 @@ export function parseBlocking(x: unknown): Blocking {
 export function parseSummary(x: unknown): Summary {
   const d=obj(x), q=obj(d.queries);
   const p=finite(q.percent_blocked);
-  return {total:count(q.total),blocked:count(q.blocked),percent:p!==null&&p<=100?p:null,clients:count(obj(d.clients).active),gravity:count(obj(d.gravity).domains_being_blocked),cached:count(q.cached),forwarded:count(q.forwarded)};
+  return {total:count(q.total),blocked:count(q.blocked),percent:p!==null&&p<=100?p:null,gravity:count(obj(d.gravity).domains_being_blocked)};
 }
 type Change = { enabled: boolean; seconds: number | null };
 export type ChangeResult = { state?: Blocking; result: "CONFIRMED" | "NOT CHANGED" | "CHECK STATUS" };

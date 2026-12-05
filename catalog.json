@@ -1,0 +1,19 @@
+{
+  "category": "utilities",
+  "short_description": "See your Pi-hole v6 stats and pause or resume blocking from your BUSY Bar.",
+  "description": "Control Pi-hole puts four live Pi-hole v6 metrics and blocking status on both displays. The front strip shows green for blocking on, red for an indefinite pause, and amber segments that count down a timed pause. Press the wheel to review timed, custom or manual pauses and resume blocking. Setup uses your Bar's Web UI and a Pi-hole application password. The app talks directly to your Pi-hole; there is no companion server, account, or telemetry. Prefer trusted HTTPS. Plain HTTP is opt-in and intended only for a trusted local network. Third-party app, not affiliated with Pi-hole or BUSY.",
+  "changelog": "First Catalog candidate: one-screen statistics, a front blocking indicator, timed and indefinite pauses, and confirmed resume.",
+  "screenshots": [
+    "docs/screenshots/02-overview-front.png",
+    "docs/screenshots/06-timed-pause-front.png",
+    "docs/screenshots/08-manual-pause-front.png",
+    "docs/screenshots/01-setup-front.png"
+  ],
+  "back_screenshots": [
+    "docs/screenshots/02-overview-back.png",
+    "docs/screenshots/06-timed-pause-back.png",
+    "docs/screenshots/08-manual-pause-back.png",
+    "docs/screenshots/01-setup-back.png",
+    "docs/screenshots/06b-enable-confirm-back.png"
+  ]
+}
