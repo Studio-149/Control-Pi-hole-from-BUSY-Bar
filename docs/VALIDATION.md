@@ -57,3 +57,8 @@
 ## 0.8.1: dimmer status edge
 
 - Reduced just the green and red status pixels; tile text, menu labels, amber countdown, and device-wide brightness are unchanged. Typecheck, 12 focused checks, 32 native emulator checks (including exact status colors), and 54 local Catalog checks passed.
+
+## 0.9.0: clockwise status frame
+
+- Active is dim green all around. Indefinite pause is a full dim red frame. A timed pause begins with a notch at top center and clears clockwise in 32 steps, leaving one continuous red arc. The rear still displays time left. Each side is retained separately, so only changed sides are sent. The existing read cadence and write confirmation are unchanged.
+- Typecheck, 13 focused and 32 stock emulator checks passed. The emulator verified the full green and red frames, ordered clockwise clearing, no extra blocking write, and automatic recovery to green. The real disposable FTL 6.9 test verified countdown against authenticated timer replies, expiry, manual resume and DNS responses. All 54 local Catalog preflight checks passed.

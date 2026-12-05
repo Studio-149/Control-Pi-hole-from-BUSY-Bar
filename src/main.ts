@@ -1,7 +1,8 @@
 import { device } from "@shared/device";
 import manifest from "./appmeta/manifest.json";
 import { api, configOf, problem } from "./pihole.ts";
-import { DOT_COUNT, remainingDots, syncPause } from "./pause-meter.ts";
+import { remainingSteps, syncPause } from "./pause-meter.ts";
+import { clearedPixels, frameIndex } from "./status-frame.ts";
 import type { PauseMeter } from "./pause-meter.ts";
 import type { Blocking, Config, Problem, Summary } from "./pihole.ts";
 
@@ -108,7 +109,7 @@ function refresh(withSettings=false){if(withSettings)settingsLoad=true;if(busy){
 function xpm(rows:string[], palette:string[]){
  return ["! XPM2",rows[0].length+" "+rows.length+" "+palette.length+" 1",...palette,...rows].join("\n");
 }
-function tileBitmap(tiles:boolean, stale:boolean, framed=false){
+function tileBitmap(tiles:boolean, stale:boolean){
  const rows:string[]=[];
  for(let y=0;y<15;y++){
   if(tiles&&(y<7||y>=8)){
@@ -116,17 +117,29 @@ function tileBitmap(tiles:boolean, stale:boolean, framed=false){
    rows.push((stale?"s":String(row)).repeat(35)+"."+(stale?"s":String(row+1)).repeat(35)+".");
   }else rows.push(".".repeat(72));
  }
- if(framed){
-  rows[0]="g".repeat(72);
-  for(let i=1;i<rows.length;i++)rows[i]="g"+rows[i].slice(1,71)+"g";
- }
- return xpm(rows,[". c #000000","s c #222222","g c "+edgeGreen.slice(0,7),...cards.map((c,i)=>i+" c "+c.bg.slice(0,7))]);
+ return xpm(rows,[". c #000000","s c #222222",...cards.map((c,i)=>i+" c "+c.bg.slice(0,7))]);
 }
-const tileLayers=[tileBitmap(false,false),tileBitmap(true,false),tileBitmap(true,true),tileBitmap(true,false,true)];
+const tileLayers=[tileBitmap(false,false),tileBitmap(true,false),tileBitmap(true,true)];
 const band=(pixels:string,tint:string)=>xpm([pixels],[". c #000000","e c "+tint.slice(0,7)]);
-const fullBand="e".repeat(72);
-const onBand=band(fullBand,edgeGreen), offBand=band(fullBand,edgeRed), neutralBand=band(fullBand,slate);
-const timerBands=Array.from({length:DOT_COUNT+1},(_,n)=>band("eee...".repeat(n)+"......".repeat(DOT_COUNT-n),amber));
+const neutralBand=band("e".repeat(72),slate);
+// Retain the four thin sides independently. A timer step only sends changed sides.
+function outline(tint:string, from:number, neutral=false):Elements{
+ const pixel=(x:number,y:number)=>neutral?(y===15?"e":"."):frameIndex(x,y)>=from?"e":".";
+ const row=(y:number)=>Array.from({length:72},(_,x)=>pixel(x,y)).join("");
+ const side=(x:number)=>xpm(Array.from({length:14},(_,y)=>pixel(x,y+1)),[". c #000000","e c "+tint.slice(0,7)]);
+ return [
+  {type:"xpmbitmap",id:"status-top",x:0,y:0,data:band(row(0),tint),z_index:1},
+  {type:"xpmbitmap",id:"status-right",x:71,y:1,data:side(71),z_index:1},
+  {type:"xpmbitmap",id:"status-strip",x:0,y:15,data:band(row(15),tint),z_index:1},
+  {type:"xpmbitmap",id:"status-left",x:0,y:1,data:side(0),z_index:1}
+ ];
+}
+const onFrame=outline(edgeGreen,0), offFrame=outline(edgeRed,0), neutralFrame=outline(slate,0,true);
+let lastFrameStep=-1, lastTimerFrame:Elements=[];
+function timerFrame(step:number):Elements{
+ if(step!==lastFrameStep){lastFrameStep=step;lastTimerFrame=outline(edgeRed,clearedPixels(step));}
+ return lastTimerFrame;
+}
 function snapshot():Elements{
  // First paint sends only the visible startup cue, not invisible dashboard elements.
  if(loading) return [
@@ -140,7 +153,7 @@ function snapshot():Elements{
  const stale=!!status&&(!!lastIssue||now-since>21000);
  const title=changeInFlight?"CHANGING":checking?"CHECKING":stale?"OFFLINE":!status?(lastIssue??"CHECKING"):status.enabled?"ACTIVE":timed?(seconds?"PAUSED "+remaining(seconds):"CHECKING"):"OFF MANUAL";
  const tint=stale||!status?slate:status.enabled?green:timed?amber:red;
- const strip=stale||!status?neutralBand:status.enabled?onBand:timed?timerBands[remainingDots(pauseMeter,now)]:offBand;
+ const frame=stale||!status?neutralFrame:status.enabled?onFrame:timed?timerFrame(remainingSteps(pauseMeter,now)):offFrame;
  const nativeHome=view==="home"&&!!status&&!loading;
  const tileFront=view==="home"&&!!status&&!!metrics;
  const values=[short(metrics?.total),short(metrics?.blocked),metrics?.percent==null?"--":metrics.percent.toFixed(1)+"%",short(metrics?.gravity)];
@@ -148,8 +161,8 @@ function snapshot():Elements{
  const frontAction=view==="menu"?frontActions[selected]:view==="duration"?frontDurations[durationIndex]:view==="confirm"?frontReview(queued):undefined;
  const miniTitle=frontAction??title;
  const e:Elements=[
-  {type:"xpmbitmap",id:"front-layer",x:0,y:0,data:tileLayers[tileFront?stale?2:status?.enabled?3:1:0],z_index:0},
-  {type:"xpmbitmap",id:"status-strip",x:0,y:15,data:strip,z_index:1},
+  {type:"xpmbitmap",id:"front-layer",x:0,y:0,data:tileLayers[tileFront?stale?2:1:0],z_index:0},
+  ...frame,
   {type:"text",id:"state",text:tileFront?" ":view==="custom"?minutes+" MIN":view==="setup"?"SETUP":miniTitle,font:miniTitle.length<9&&view==="home"?"bold":"small",x:36,y:miniTitle.length<9&&view==="home"?2:5,align:"top_mid",color:tint,z_index:2},
   {type:"rectangle",id:"rear-bg",display:"back",x:0,y:0,width:148,height:80,fill:"solid",fill_colors:[black],border_width:0,z_index:0}
  ];
@@ -198,7 +211,7 @@ function paint(fromClock=false){
   const now=Date.now();
   const secs=status&&!status.enabled&&status.seconds!==null?Math.max(0,Math.ceil(status.seconds-(now-since)/1000)):-1;
   const age=status&&(lastIssue||now-since>21000)?Math.floor((now-since)/1000):-1;
-  const stamp=secs+"/"+remainingDots(pauseMeter,now)+"/"+age+"/"+(now<noticeUntil)+"/"+(now<drawNext);
+  const stamp=secs+"/"+remainingSteps(pauseMeter,now)+"/"+age+"/"+(now<noticeUntil)+"/"+(now<drawNext);
   if(stamp===lastClock&&Object.keys(acknowledged).length>0)return;
   lastClock=stamp;
  }

@@ -15,9 +15,9 @@
     "Back from review returns to the duration picker",
     "Back cancels confirmation",
     "30-second pause sent exactly once",
-    "blocking on shows a complete soft green outline",
-    "timed pause shows discrete amber segments",
-    "segments drain without moving the wheel or making another write",
+    "blocking on shows a complete dim green outline",
+    "timed pause is a single red arc clearing clockwise from top center",
+    "perimeter drains without moving the wheel or making another write",
     "countdown never sends a blocking command",
     "front keeps all four stats during timed pause",
     "front status strip changes for timed pause",
@@ -29,7 +29,7 @@
     "front reflects external blocking resume",
     "indefinite pause without retry after lost acknowledgement",
     "front keeps all four stats while blocking is manually off",
-    "indefinite pause shows a solid red edge",
+    "indefinite pause shows a complete dim red outline",
     "offline refresh sends no blocking change",
     "front automatically recognizes externally resumed blocking",
     "entire run uses only auth, blocking and aggregate summary endpoints"
@@ -52,5 +52,5 @@
       "timer": null
     }
   ],
-  "packageBytes": 13987
+  "packageBytes": 14158
 }
