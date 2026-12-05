@@ -1,0 +1,79 @@
+import assert from 'node:assert/strict';
+import {mkdtemp,mkdir,writeFile,rm,readFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {execFile} from 'node:child_process';
+import {promisify} from 'node:util';
+import {setTimeout as wait} from 'node:timers/promises';
+import {pathToFileURL} from 'node:url';
+import os from 'node:os';
+import {fixture} from './mock-server.mjs';
+const exec=promisify(execFile), emu=process.env.BUSY_EMULATOR_DIR;
+if(!emu)throw Error('Set BUSY_EMULATOR_DIR to the stock emulator checkout');
+const host=process.env.PIHOLE_FIXTURE_HOST||Object.values(os.networkInterfaces()).flat().find(x=>x.family==='IPv4'&&!x.internal)?.address;
+assert.ok(host,'Set PIHOLE_FIXTURE_HOST to this host’s test IPv4 address');
+const {startServer}=await import(pathToFileURL(join(emu,'packages/server/server.mjs')));
+const {encodeScreenPng}=await import(pathToFileURL(join(emu,'packages/server/capture/png.mjs')));
+const output=resolve(process.env.BUSY_TEST_OUT||'.busy-test');await mkdir(output,{recursive:true});
+const data=await mkdtemp(join(tmpdir(),'busy-pihole-native-'));const f=await fixture(host);let s;
+const id='dev.studio149.piholecontrol', archive=resolve('dist',id+'.tgz');
+const checks=[];
+function ok(c,label){assert.ok(c,label);checks.push(label);console.log('PASS',label);}
+try{
+ s=await startServer({dataDir:data,port:0,firmware:'1.5.1',allowLocal:[f.port]});
+ const request=async(path,method='GET',body)=>{
+  const q=await fetch(s.url+path,{method,signal:AbortSignal.timeout(6000),...(body===undefined?{}:{headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})});assert.ok(q.ok,method+' '+path+' '+q.status);return q;
+ };
+ const cli=(...a)=>exec(process.execPath,[resolve('node_modules/@busy-app/cli/dist/index.js'),...a,'--addr',new URL(s.url).host],{timeout:45000});
+ const screen=async(d=0)=>Buffer.from(await(await request('/api/screen?display='+d)).text(),'base64');
+ async function shot(n){for(const [i,d] of ['front','back'].entries()) await writeFile(join(output,n+'-'+d+'.png'),encodeScreenPng(d,await screen(i)));}
+ async function key(k,n=1){for(let i=0;i<n;i++){await request('/api/input?key='+k,'POST');await wait(190);}await wait(330);}
+ async function until(fn,ms=12000){const t=Date.now()+ms;while(Date.now()<t){if(await fn())return true;await wait(170);}return false;}
+ async function setting(values){const u='/api/apps/settings?app_id='+id;const v=await(await request(u)).json();await request(u,'PUT',{version:v.version,values});}
+ const input={address:'http://'+host+':'+f.port+'/proxy/admin/',password:'synthetic-only',plain_http:true,show_names:true};
+ ok((await(await request('/api/version')).json()).api_semver==='27.16.0','stock firmware/API');
+ await cli('app','install',archive);await cli('app','run',id);await wait(1800);
+ await shot('01-setup');
+ ok(f.paths.length===0,'fresh install makes no external request');
+ await setting({...input,password:'invalid'});await key('start');
+ ok(await until(()=>f.paths.filter(x=>x==='POST /proxy/api/auth').length===1),'wrong credential rejected after read challenge');
+ ok(f.writes.length===0,'bad credential does not change blocking');
+ await setting(input);await key('start');
+ ok(await until(()=>f.paths.includes('GET /proxy/api/stats/summary')),'read-only setup refresh and summary');
+ await wait(900);const active=await screen();await shot('02-overview');ok(f.writes.length===0,'read-only setup leaves blocking untouched');
+ await key('up',2);
+ ok(await until(()=>f.paths.includes('GET /proxy/api/history')),'history fetched on demand');await wait(550);await shot('03-chart');
+ await key('up');
+ ok(await until(()=>f.paths.includes('GET /proxy/api/stats/top_domains?blocked=true&count=3')),'bounded blocked-domain view');await wait(550);await shot('04-top-blocked');
+ await key('up');
+ ok(await until(()=>f.paths.includes('GET /proxy/api/stats/top_clients?count=3')),'bounded clients view');await wait(450);
+ await key('ok');await key('ok');await shot('05-confirm');await key('back');
+ ok(f.writes.length===0,'Back cancels confirmation');
+ await key('ok');await key('ok');
+ ok(await until(()=>f.writes.length===1 && f.block().blocking==='disabled'),'30-second pause sent exactly once');
+ assert.deepEqual(f.writes[0],{blocking:false,timer:30});
+ await wait(700);await shot('06-timed-pause');
+ ok(!(await screen()).equals(active),'front updates for confirmed timed pause');
+ await cli('app','stop',id);await cli('app','run',id);await wait(1600);
+ ok(f.block().blocking==='disabled'&&f.writes.length===1,'app restart preserves the server timer');
+ await key('ok');await key('ok');await key('ok');
+ ok(await until(()=>f.writes.length===2&&f.block().blocking==='enabled'),'manual resume from timed pause');
+ await key('ok');await key('up',4);await key('ok');await key('up',2);await key('ok');await key('ok');
+ ok(await until(()=>f.writes.length===3&&f.block().blocking==='disabled'),'custom duration sent');
+ assert.deepEqual(f.writes[2],{blocking:false,timer:720});
+ const logins=f.paths.filter(x=>x==='POST /proxy/api/auth').length;f.change(true,null);f.expire();
+ await key('start');
+ ok(await until(()=>f.paths.filter(x=>x==='POST /proxy/api/auth').length>logins),'expired authentication renewed');
+ ok(await until(async()=> (await screen()).equals(active)),'front reflects external blocking resume');
+ await key('ok');await key('up',5);await key('ok');await shot('07-indefinite-confirm');
+ f.lost();await key('ok');
+ ok(await until(()=>f.writes.length===4&&f.block().blocking==='disabled'),'indefinite pause without retry after lost acknowledgement');
+ assert.deepEqual(f.writes[3],{blocking:false,timer:null});
+ await wait(1600);await shot('08-manual-pause');
+ f.fail(true);await key('start');await wait(950);await shot('09-offline');ok(f.writes.length===4,'offline refresh sends no blocking change');
+ f.fail(false);f.change(false,3);await key('start');await wait(4500);await key('start');
+ ok(await until(async()=> (await screen()).equals(active)),'front automatically recognizes externally resumed blocking');
+ await shot('10-recovered');
+ await key('back');await wait(850);
+ const bytes=await readFile(archive);await writeFile(join(output,'report.json'),JSON.stringify({firmware:'1.5.1',checks,writes:f.writes,packageBytes:bytes.length},null,2));
+}finally{await s?.stop();await f.close();await rm(data,{recursive:true,force:true});}

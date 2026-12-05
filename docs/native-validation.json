@@ -1,0 +1,44 @@
+{
+  "firmware": "1.5.1",
+  "checks": [
+    "stock firmware/API",
+    "fresh install makes no external request",
+    "wrong credential rejected after read challenge",
+    "bad credential does not change blocking",
+    "read-only setup refresh and summary",
+    "read-only setup leaves blocking untouched",
+    "history fetched on demand",
+    "bounded blocked-domain view",
+    "bounded clients view",
+    "Back cancels confirmation",
+    "30-second pause sent exactly once",
+    "front updates for confirmed timed pause",
+    "app restart preserves the server timer",
+    "manual resume from timed pause",
+    "custom duration sent",
+    "expired authentication renewed",
+    "front reflects external blocking resume",
+    "indefinite pause without retry after lost acknowledgement",
+    "offline refresh sends no blocking change",
+    "front automatically recognizes externally resumed blocking"
+  ],
+  "writes": [
+    {
+      "blocking": false,
+      "timer": 30
+    },
+    {
+      "blocking": true,
+      "timer": null
+    },
+    {
+      "blocking": false,
+      "timer": 720
+    },
+    {
+      "blocking": false,
+      "timer": null
+    }
+  ],
+  "packageBytes": 13519
+}

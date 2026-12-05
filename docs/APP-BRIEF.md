@@ -2,7 +2,7 @@
 
 ## Product boundary
 
-Standalone native BUSY Bar app for an owner's existing Pi-hole v6. The longer repository name describes the platform; the app manifest and catalog use Control Pi-hole. Initial support is one configured Pi-hole instance. Multiple instances are a possible follow-up, not a prerequisite. This is a proposed design, not an implemented feature list.
+Standalone native BUSY Bar app for an owner's existing Pi-hole v6. The longer repository name describes the platform; the app manifest and catalog use Control Pi-hole. Initial support is one configured Pi-hole instance. Multiple instances are a possible follow-up, not a prerequisite. This brief records the product goal and release gates. See the README for the implemented preview.
 
 ## Interaction
 
@@ -10,7 +10,7 @@ Standalone native BUSY Bar app for an owner's existing Pi-hole v6. The longer re
 - Wheel: browse statistics or select a duration/menu action; OK opens/accepts actions; Back cancels or exits. Test the Start/Pause shortcut before finalizing its mapping. No accidental toggle when browsing. Confirm indefinite pauses explicitly.
 - Offer timed presets and a custom duration, indefinite pause and immediate resume. A server-owned timer must expire independently of the Bar; never stop the DNS service itself.
 - Rear: summary (total/blocked queries, percentage blocked, active clients, blocklist domains), 24-hour activity, cached/forwarded counts and bounded top-domain/client lists. Honor the server's privacy settings; don't treat missing values as zero. Label time windows.
-- Announce confirmed changes once while the app runs. Optional sound should be configurable; never claim background monitoring while the native app is closed. Refresh on launch. Show stale timestamps and distinguish pending/unknown operations from success. After an ambiguous write response, read the current state before retrying.
+- Announce confirmed changes once while the app runs. Optional sound is a follow-up; never claim background monitoring while the native app is closed. Refresh on launch. Show stale timestamps and distinguish pending/unknown operations from success. After an ambiguous write response, read the current state before retrying.
 
 ## Setup and connection
 
