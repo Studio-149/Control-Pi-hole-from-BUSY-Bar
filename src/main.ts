@@ -101,6 +101,44 @@ async function requestCycle(command?:Command){
  }
 }
 function refresh(withSettings=false){if(withSettings)settingsLoad=true;if(busy){pendingCheck=true;return;}void requestCycle();}
+// A single retained image per display replaces 61 rectangle overlays.
+function xpm(rows:string[], palette:string[]){
+ return ["! XPM2",rows[0].length+" "+rows.length+" "+palette.length+" 1",...palette,...rows].join("\n");
+}
+function frontLayer(tiles:boolean, chart:boolean, stale:boolean, tint:string, dash:number, data:(number|null)[], max:number){
+ const rows:string[]=[];
+ for(let y=0;y<15;y++){
+  if(tiles&&(y<7||y>=8)){
+   const row=y<7?0:2;
+   rows.push((stale?"s":String(row)).repeat(35)+"."+(stale?"s":String(row+1)).repeat(35)+".");
+  }else if(chart&&y<14){
+   let line="";
+   for(let i=0;i<24;i++){
+    const v=data[i], h=Math.max(1,Math.round((v??0)/max*13));
+    line+="."+(y>=14-h?(v==null?"d":"g"):"." ).repeat(2);
+   }
+   rows.push(line);
+  }else rows.push(".".repeat(72));
+ }
+ let edge="";
+ for(let i=0;i<12;i++)edge+=(i%dash===0?"e":".").repeat(6);
+ rows.push(edge);
+ return xpm(rows,[". c #000000","s c #222222","d c #152D35","g c #6FDFF3","e c "+tint.slice(0,7),
+    ...cards.map((c,i)=>i+" c "+c.bg.slice(0,7))]);
+}
+function rearChart(visible:boolean, data:(number|null)[], max:number){
+ if(!visible)return xpm(["."],[". c #000000"]);
+ const rows:string[]=[];
+ for(let y=0;y<23;y++){
+  let line="";
+  for(let i=0;i<24;i++){
+   const v=data[i], h=Math.max(1,Math.round((v??0)/max*23));
+   line+=(y>=23-h?(v==null?"d":"g"):"." ).repeat(4)+"..";
+  }
+  rows.push(line);
+ }
+ return xpm(rows,[". c #000000","d c #323232","g c #BEBEBE"]);
+}
 function snapshot():Elements{
  const now=Date.now(), timed=status&&!status.enabled&&status.seconds!==null;
  const seconds=timed?Math.max(0,Math.ceil(status!.seconds!-(now-since)/1000)):0;
@@ -115,32 +153,19 @@ function snapshot():Elements{
  const precise=[grouped(metrics?.total),grouped(metrics?.blocked),values[2],grouped(metrics?.gravity)];
  const frontAction=view==="menu"?(selected===0?"ENABLE":"ACTIONS"):view==="confirm"?(queued?.enabled?"ENABLE?":"PAUSE?"):undefined;
  const miniTitle=frontAction??(trafficFront?"DNS TRAFFIC":visual&&page===2?"ACTIVITY":visual&&page===3?"TOP BLOCKED":visual&&page===4?"TOP CLIENTS":title);
+ let max=1;for(const h of history)max=Math.max(max,h??0);
+ const dash=!status||stale||status.enabled||view!=="home"?1:timed?2:3;
  const e:Elements=[
-  {type:"rectangle",id:"front-bg",x:0,y:0,width:72,height:16,fill:"solid",fill_colors:[black],border_width:0,z_index:0},
-  {type:"rectangle",id:"front-edge",x:0,y:15,width:72,height:1,fill:"solid",fill_colors:[tint],border_width:0,z_index:1},
+  {type:"xpmbitmap",id:"front-layer",x:0,y:0,data:frontLayer(tileFront,historyFront,stale,tint,dash,history,max),z_index:0},
   {type:"text",id:"state",text:tileFront||historyFront?" ":view==="custom"?minutes+" MIN":view==="setup"?"SETUP":miniTitle,font:miniTitle.length<9&&view==="home"&&!trafficFront?"bold":"small",x:36,y:trafficFront?1:miniTitle.length<9&&view==="home"?2:5,align:"top_mid",color:tint,z_index:2},
   {type:"rectangle",id:"rear-bg",display:"back",x:0,y:0,width:148,height:80,fill:"solid",fill_colors:[black],border_width:0,z_index:0}
  ];
  const frontText=(id:string,text:string,x:number,y:number,color:string,right=false)=>e.push({
    type:"text",id,text:text||" ",font:"small",x,y,align:right?"top_right":"top_left",color,z_index:3});
- // Preserve all four tiles. Encode blocking without taking over the screen:
- // continuous green when enabled, sparse amber for manual off, amber dashes for timed pause.
- for(let i=0;i<12;i++){
-   const active=!status||stale||status.enabled||view!=="home"||i%(timed?2:3)===0;
-   e.push({type:"rectangle",id:"edge"+i,x:i*6,y:15,width:6,height:1,fill:"solid",fill_colors:[active?tint:black],border_width:0,z_index:2});
- }
  for(let i=0;i<4;i++){
    const x=i%2*36, y=i<2?0:8, card=cards[i];
-   e.push({type:"rectangle",id:"ft"+i,x,y,width:35,height:7,fill:"solid",fill_colors:[tileFront?(stale?"#222222FF":card.bg):"#00000000"],border_width:0,z_index:1});
-   frontText("fl"+i,tileFront?card.mark:"",x+2,y,card.ink);
-   frontText("fv"+i,tileFront?values[i]:"",x+33,y,stale?grey:white,true);
- }
- frontText("front-traffic-left",trafficFront?"C "+short(metrics?.cached):"",2,8,slate);
- frontText("front-traffic-right",trafficFront?"F "+short(metrics?.forwarded):"",70,8,white,true);
- let max=1;for(const h of history)max=Math.max(max,h??0);
- for(let i=0;i<24;i++){
-   const val=history[i], h=Math.max(1,Math.round((val??0)/max*13));
-   e.push({type:"rectangle",id:"fg"+i,x:i*3+1,y:14-h,width:2,height:h,fill:"solid",fill_colors:[historyFront?(val==null?"#152D35FF":"#6FDFF3FF"):"#00000000"],border_width:0,z_index:1});
+   frontText("fl"+i,tileFront?card.mark:trafficFront&&i===2?"C "+short(metrics?.cached):"",x+2,y,card.ink);
+   frontText("fv"+i,tileFront?values[i]:trafficFront&&i===3?"F "+short(metrics?.forwarded):"",x+33,y,stale?grey:white,true);
  }
  const line=(id:string,text:string,y:number,color=grey,x=3, right=false,bold=false)=>e.push({type:"text",id,display:"back",text:text||" ",font:bold?"bold":"small",color,x,y,align:right?"top_right":"top_left",z_index:2});
  const rule=(id:string,x:number,y:number,width:number,height:number,color:string)=>e.push({type:"rectangle",id,display:"back",x,y,width,height,fill:"solid",fill_colors:[color],border_width:0,z_index:1});
@@ -149,13 +174,10 @@ function snapshot():Elements{
  line("rear-page",view==="home"&&status?(nativeHome?title:(page+1)+"/"+(cfg?.names?5:3)):"",4,nativeHome&&!stale?white:grey,144,true);
  rule("rear-rule",3,16,141,1,"#484848FF");
  const ui=(s:string[])=>{for(let i=0;i<4;i++)line("row"+i,s[i]||"",22+11*i,i===0?white:grey);};
- for(let i=0;i<24;i++){const value=view==="home"&&page===2?history[i]:null;
-   const length=value===null||value===undefined?1:Math.max(1,Math.round(value/max*23));
-   rule("graph"+i,4+i*6,56-length,4,length,view!=="home"||page!==2?"#00000000":value===null||value===undefined?"#323232FF":"#BEBEBEFF");
- }
+ e.push({type:"xpmbitmap",display:"back",id:"chart",x:4,y:33,data:rearChart(view==="home"&&page===2,history,max),z_index:1});
  for(let i=0;i<4;i++){
    const x=3+(i%2)*72, y=i<2?20:43;
-   rule("rear-card"+i,x,y,69,21,nativeHome?"#222222FF":"#00000000");
+   rule("rear-card"+i,x,y,nativeHome?69:1,nativeHome?21:1,nativeHome?"#222222FF":"#00000000");
    line("rear-label"+i,nativeHome?cards[i].label:"",y+1,grey,x+3);
    line("rear-value"+i,nativeHome?precise[i]:"",y+8,white,x+3,false,true);
  }
@@ -182,12 +204,21 @@ function snapshot():Elements{
  }
  return e;
 }
-function paint(){
+let lastClock="";
+function paint(fromClock=false){
  if(!running)return;
+ if(fromClock){
+  const now=Date.now();
+  const secs=status&&!status.enabled&&status.seconds!==null?Math.max(0,Math.ceil(status.seconds-(now-since)/1000)):-1;
+  const age=status&&(lastIssue||now-since>21000)?Math.floor((now-since)/1000):-1;
+  const stamp=secs+"/"+age+"/"+(now<noticeUntil)+"/"+(now<drawNext);
+  if(stamp===lastClock&&Object.keys(acknowledged).length>0)return;
+  lastClock=stamp;
+ }
  if(drawInFlight){redraw=true;return;}
  if(Date.now()<drawNext)return;
  const elements=snapshot(), next:Record<string,string>={};
- const changed=elements.filter(el=>{const key=JSON.stringify(el);next[el.id]=key;return acknowledged[el.id]!==key;});
+ const changed=elements.filter(el=>{const key=el.type==="xpmbitmap"?el.data:JSON.stringify(el);next[el.id]=key;return acknowledged[el.id]!==key;});
  if(changed.length===0)return;
  drawInFlight=true;redraw=false;
  void device.DisplayDraw({application_name:manifest.id,priority:50,elements:changed},{timeout:1600}).then(
@@ -241,7 +272,7 @@ function handle(ev:BusyInputEvent){
 }
 const tick=setInterval(()=>{
  if(!busy&&(Date.now()>=nextPoll||pendingCheck))void requestCycle();
- paint();
-},420);
+ paint(true);
+},250);
 detached=listen("input",handle);
 paint();void requestCycle();

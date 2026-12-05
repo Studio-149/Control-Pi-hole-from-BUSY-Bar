@@ -1,6 +1,6 @@
 # Verification
 
-- Native app ID: `dev.studio149.piholecontrol`. Current candidate 0.3.0.
+- Native app ID: `dev.studio149.piholecontrol`. Current candidate 0.4.0.
 - Build from locked dependencies on Node 24, including typecheck and focused tests.
 - Stock BUSY emulator firmware 1.5.1 / API 27.16.0. Run `BUSY_EMULATOR_DIR=/path/to/busybar-emulator node test/native.mjs` after building. The smoke starts an isolated emulator, explicitly allows only the ephemeral port of its synthetic service, drives real wheel/button input, and writes screenshot evidence under `.busy-test/`. It never uses a live Pi-hole.
 - Disposable Pi-hole FTL interoperability: `bash test/real-ftl.sh` on an isolated ARM64 test computer with Docker and Node 24. That script creates an ephemeral container and fixture credential, binds Web API access to host loopback only, publishes no DNS port, and removes the container on exit. Never substitute your production Pi-hole for this test.
@@ -22,3 +22,8 @@
 
 - 11 focused tests and 23 stock firmware smoke checks passed. The smoke asserts that only the front status edge changes when blocking is paused, that the Enable shortcut requires confirmation, and that recovery and expiry remain read-only.
 - PiCodex isolated FTL 6.9 test generated an actual application password via the fixture API, checked that configuration administration remained off, and then used that password for stats, timed and indefinite pauses, and confirmed manual enable. The fixture DNS resolver stayed online throughout. The test did not use household settings or credentials.
+
+## 0.4.0 render path
+
+- On the stock physical Bar, 0.3.0 took a median 2,048 ms from a wheel input request to observed rear page change over six Overview/Traffic transitions. The screen readback alone took a median 283 ms. Over the same LAN, five authenticated Pi-hole reads each took a median 1.3 ms for status and 1.5 ms for summary. No household blocking changes were made to profile it.
+- Replaced dozens of retained rectangle elements with two compact bitmap layers, and stopped generating unchanged scenes on every timer tick. Typecheck, 11 focused tests and all 23 stock emulator smoke checks passed on 0.4.0. The backend transport and write confirmation contract did not change.
