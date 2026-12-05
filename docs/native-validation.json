@@ -19,6 +19,7 @@
     "timed pause is a single red arc clearing clockwise from top center",
     "perimeter drains without moving the wheel or making another write",
     "countdown never sends a blocking command",
+    "countdown rounds the top-right corner",
     "front keeps all four stats during timed pause",
     "front status strip changes for timed pause",
     "app restart preserves the server timer",
@@ -52,5 +53,5 @@
       "timer": null
     }
   ],
-  "packageBytes": 14158
+  "packageBytes": 15013
 }

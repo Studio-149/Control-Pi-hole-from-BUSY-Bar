@@ -62,3 +62,8 @@
 
 - Active is dim green all around. Indefinite pause is a full dim red frame. A timed pause begins with a notch at top center and clears clockwise in 32 steps, leaving one continuous red arc. The rear still displays time left. Each side is retained separately, so only changed sides are sent. The existing read cadence and write confirmation are unchanged.
 - Typecheck, 13 focused and 32 stock emulator checks passed. The emulator verified the full green and red frames, ordered clockwise clearing, no extra blocking write, and automatic recovery to green. The real disposable FTL 6.9 test verified countdown against authenticated timer replies, expiry, manual resume and DNS responses. All 54 local Catalog preflight checks passed.
+
+## 0.9.0 Catalog preparation and packaged notices
+
+- Rebuilt from a clean locked dependency install on Node 24.16.0. All seven files already tested and installed on the Bar were byte-identical; the only additional archive file is the distribution notice for the bundled MIT-licensed BUSY runtime library. No restart or new install was needed on the Bar.
+- Re-ran 13 focused tests, 33 interactive stock-emulator checks, and 54 local Catalog checks without warnings. The native run verifies the countdown progresses past the top-right corner and captures the mid-countdown listing image with synthetic data. BUSY's latest release at preparation was firmware 1.5.1. Remote Catalog review and publication have not taken place.

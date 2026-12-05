@@ -79,6 +79,8 @@ try{
  ok(/^0+1+$/.test(pattern)&&pattern.slice(72).includes('1'),'timed pause is a single red arc clearing clockwise from top center');
  ok(await until(async()=>lit(await screen())<lit(early),5500),'perimeter drains without moving the wheel or making another write');
  ok(f.writes.length===1,'countdown never sends a blocking command');
+ ok(await until(async()=>{const n=lit(await screen());return n>0&&n<=121;},13000),'countdown rounds the top-right corner');
+ await shot('06-mid-countdown');
  ok(withoutStatus(await screen()).equals(withoutStatus(active)),'front keeps all four stats during timed pause');
  ok(!(await screen()).equals(active),'front status strip changes for timed pause');
  await cli('app','stop',id);await cli('app','run',id);await wait(1600);
