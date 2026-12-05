@@ -12,13 +12,16 @@
     "bounded clients view",
     "Back cancels confirmation",
     "30-second pause sent exactly once",
-    "front updates for confirmed timed pause",
+    "front keeps all four stats during timed pause",
+    "front status strip changes for timed pause",
     "app restart preserves the server timer",
+    "Enable shortcut opens confirmation without writing",
     "manual resume from timed pause",
     "custom duration sent",
     "expired authentication renewed",
     "front reflects external blocking resume",
     "indefinite pause without retry after lost acknowledgement",
+    "front keeps all four stats while blocking is manually off",
     "offline refresh sends no blocking change",
     "front automatically recognizes externally resumed blocking"
   ],
@@ -40,5 +43,5 @@
       "timer": null
     }
   ],
-  "packageBytes": 14137
+  "packageBytes": 14300
 }

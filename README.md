@@ -4,22 +4,22 @@ A standalone, third-party Pi-hole v6 dashboard and blocking controller for BUSY 
 
 ![Original front and rear launcher icons](docs/control-pi-hole-icons.png)
 
-**Status:** 0.2.0 development preview. Not yet in the BUSY Catalog.
+**Status:** 0.3.0 development preview. Not yet in the BUSY Catalog.
 
 ## Connect
 
 1. Put the Bar on a network that can reach your Pi-hole. Open the **Bar’s Web UI**, select **Apps → Control Pi-hole**, and open the app’s settings. The wheel cannot enter URL or password text.
 2. Enter your **Pi-hole dashboard URL**, including the scheme and any custom port or proxy prefix. For example, `https://dns.example.net/admin/` or `https://dns.example.net:9443/pi/admin/`. The app uses that origin and prefix for its API. Use a hostname or IPv4 address. URLs with a login, query, fragment, or IPv6 literal are not supported.
 3. In the **Pi-hole Web UI**, use **Settings → API** to generate an application password and enter it in the Bar’s app settings. Leave it blank only if your Pi-hole already allows unauthenticated access; do not disable its authentication for this app. The input is marked sensitive for UI masking. Masking does not establish encrypted storage or remove the need to protect access to the Bar’s Web UI and HTTP API.
-4. Save, launch **Control Pi-hole**, and press **Start/Pause** to reload and test. The test only reads status and statistics; it does not change blocking. If needed, edit settings in the Web UI and test again without reinstalling.
+4. Save and launch **Control Pi-hole**. It reads status and statistics automatically without changing blocking. After editing settings, use **Refresh status** in the wheel menu to reload without reinstalling.
 5. Prefer a trusted HTTPS certificate and the exact HTTPS URL. The app does not follow redirects, bypass certificate checks, or downgrade HTTPS. For an HTTP-only Pi-hole on a **trusted LAN**, explicitly enable **Allow plaintext HTTP**. HTTP exposes the password and session to observers on the network. Never publish your Pi-hole admin interface on the Internet just to use this app.
 
 ## Use it
 
 - **Turn the wheel** to browse the overview, cached/forwarded queries, and 24-hour chart. Client and blocked-domain rankings are off by default; enable them in settings if you want those names visible on your desk. Pi-hole privacy restrictions still apply.
-- **Press the wheel** for actions. Review, then confirm **Resume**, a **30-second, 2-, 5-, or 15-minute pause**, a **custom pause** (1–1,440 minutes), or **Pause until resumed**. Back cancels without sending a change. Start/Pause in the custom picker enables 15-minute detents for four seconds; otherwise each detent is one minute.
+- **Press the wheel** for actions. Review, then confirm **Enable blocking**, a **30-second, 2-, 5-, or 15-minute pause**, a **custom pause** (1–1,440 minutes), or **Pause until resumed**. When blocking is off, **Start/Pause → press the wheel** is the shortcut to review and confirm enabling it. Back cancels without sending a change. Start/Pause in the custom picker enables 15-minute detents for four seconds; otherwise each detent is one minute.
 - Pi-hole performs the pause, not the Bar. A timed pause expires even if the Bar is off. DNS stays running. An indefinite pause has no automatic restart. To change the duration of a pause already in progress, resume blocking first; the app never silently restarts another timer.
-- The overview shows the same four stats on both displays: total queries, blocked queries, blocked percentage and domains on lists. The front abbreviates numbers to fit and shows a compact version of the 24-hour chart. The green edge means blocking is active. The front prioritizes **PAUSED** with countdown, **OFF MANUAL**, and **OFFLINE**. The app re-reads confirmed state after a change and checks for external changes while open. A lost write acknowledgement is reconciled, not automatically retried. No background monitoring while the app is closed.
+- The overview shows the same four stats on both displays: total queries, blocked queries, blocked percentage and domains on lists. The front abbreviates numbers to fit and shows a compact version of the 24-hour chart. The front keeps all four tiles visible when blocking is off. A solid green edge means blocking is active, a dashed amber edge means a timed pause, and sparse amber marks mean blocking is off until enabled. The rear shows the explicit blocking status and countdown. If disconnected, cached front stats are dimmed and the rear marks them stale. The app re-reads confirmed state after a change and checks for external changes while open. A lost write acknowledgement is reconciled, not automatically retried. No background monitoring while the app is closed.
 
 Settings stay on your Bar. Pi-hole statistics and hostnames are read in memory, not shipped to Studio 149. Synthetic data is used for testing and gallery captures.
 

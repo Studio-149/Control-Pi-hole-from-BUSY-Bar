@@ -8,8 +8,9 @@ Stock emulator captures, firmware 1.5.1, with synthetic Pi-hole data and no real
 | Overview | ![Four colored metric tiles](screenshots/02-overview-front.png) | ![Queries, blocked queries and clients](screenshots/02-overview-back.png) |
 | 24-hour chart | ![Compact front chart](screenshots/03-chart-front.png) | ![Hourly activity chart](screenshots/03-chart-back.png) |
 | Confirm indefinite pause | ![Confirm](screenshots/07-indefinite-confirm-front.png) | ![Explicit indefinite-pause warning](screenshots/07-indefinite-confirm-back.png) |
-| Timed pause | ![Pause countdown](screenshots/06-timed-pause-front.png) | ![Confirmed status](screenshots/06-timed-pause-back.png) |
-| Manual pause | ![Off manual](screenshots/08-manual-pause-front.png) | ![Paused until resumed](screenshots/08-manual-pause-back.png) |
-| Pi-hole unreachable | ![Offline](screenshots/09-offline-front.png) | ![Last confirmed state age](screenshots/09-offline-back.png) |
+| Enable blocking confirmation | ![Enable confirmation](screenshots/06b-enable-confirm-front.png) | ![Blocked action confirmation](screenshots/06b-enable-confirm-back.png) |
+| Timed pause | ![Front tiles with timed-pause edge](screenshots/06-timed-pause-front.png) | ![Confirmed status](screenshots/06-timed-pause-back.png) |
+| Manual pause | ![Front tiles with manual-off edge](screenshots/08-manual-pause-front.png) | ![Paused until resumed](screenshots/08-manual-pause-back.png) |
+| Pi-hole unreachable | ![Dimmed cached stats](screenshots/09-offline-front.png) | ![Last confirmed state age](screenshots/09-offline-back.png) |
 
 [Enlarged preview sheet](screenshots/preview.png)

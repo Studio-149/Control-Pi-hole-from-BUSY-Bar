@@ -24,7 +24,7 @@ const grouped=(x:number|null|undefined)=>{
 const pad=(n:number)=>n<10?"0"+n:String(n);
 const remaining=(secs:number)=>secs>=3600?Math.floor(secs/3600)+"h "+pad(Math.floor(secs%3600/60))+"m":Math.floor(secs/60)+":"+pad(secs%60);
 const wrap=(i:number,n:number)=>(i+n)%n;
-const actions=["Resume blocking","Pause 30 sec","Pause 2 min","Pause 5 min","Pause 15 min","Custom pause","Pause until resumed","Refresh status","Setup help"];
+const actions=["Enable blocking","Pause 30 sec","Pause 2 min","Pause 5 min","Pause 15 min","Custom pause","Pause until resumed","Refresh status","Setup help"];
 const times=[0,30,120,300,900];
 const errorLines:Record<Problem, string[]> = {
   "SETUP":["Open your BAR's Web UI","Apps > Control Pi-hole","Set dashboard URL/password","START  Reload and test"],
@@ -36,14 +36,14 @@ const errorLines:Record<Problem, string[]> = {
   "BAD REPLY":["Unexpected or large reply","Check Pi-hole API version","No change assumed","START  Read-only retry"],
   "WAIT & RETRY":["Pi-hole rate-limited the Bar","Wait before retrying","No change assumed","START  Read-only retry"]
 };
-let view:View="home", page=0, selected=0, minutes=10, queued:Command|undefined;
+let view:View="home", page=0, selected=0, minutes=10, queued:Command|undefined, acceptedCommand:Command|undefined;
 let cfg:Config|undefined, client:ReturnType<typeof api>|undefined;
 let status:Blocking|undefined, since=0, lastStats=0, lastHistory=0, lastRank=[0,0];
 let metrics:Summary|undefined, history:(number|null)[]=[], ranking:[Rank[],Rank[]]=[[],[]];
 let lastIssue:Problem|undefined, statsIssue=false, busy=false, loading=true, running=true, pendingCheck=false, checking=false, changeInFlight=false;
 let notice="", noticeUntil=0, nextPoll=0, settingsLoad=true, ignoreUntil=0;
 let drawInFlight=false, redraw=false, acknowledged:Record<string,string>={}, drawNext=0, detached=()=>{};
-function noticeFor(text:string){notice=text;noticeUntil=Date.now()+4200;}
+function noticeFor(text:string){notice=text;noticeUntil=Date.now()+6500;}
 function accept(value:Blocking, detect=true){
  const now=Date.now();
  if(detect&&status&&(status.enabled!==value.enabled || (!value.enabled&& (status.seconds===null)!==(value.seconds===null)) ||
@@ -96,7 +96,7 @@ async function requestCycle(command?:Command){
  }catch(e){lastIssue=problem(e);nextPoll=Date.now()+(lastIssue==="AUTH FAILED"||lastIssue==="WAIT & RETRY"?30000:8000);}
  finally{
    busy=false;loading=false;checking=false;changeInFlight=false;
-   if(running){paint();if(pendingCheck)void requestCycle();}
+   if(running){paint();if(acceptedCommand){const action=acceptedCommand;acceptedCommand=undefined;void requestCycle(action);}else if(pendingCheck)void requestCycle();}
    else if(client)void client.logout();
  }
 }
@@ -109,24 +109,31 @@ function snapshot():Elements{
  const tint=stale||!status?slate:status.enabled?green:amber;
  const foot=stale?(notice==="CHECK STATUS"&&now<noticeUntil?"CHECK STATUS / START":"OFFLINE / START Retry"):now<noticeUntil?notice:"TURN Stats / OK Actions";
  const nativeHome=view==="home"&&page===0&&!!status&&!loading;
- const visual=view==="home"&&!!status?.enabled&&!stale&&!checking&&!changeInFlight;
+ const visual=view==="home"&&!!status&&!!metrics;
  const tileFront=visual&&page===0, trafficFront=visual&&page===1, historyFront=visual&&page===2&&!!history.length;
  const values=[short(metrics?.total),short(metrics?.blocked),metrics?.percent==null?"--":metrics.percent.toFixed(1)+"%",short(metrics?.gravity)];
  const precise=[grouped(metrics?.total),grouped(metrics?.blocked),values[2],grouped(metrics?.gravity)];
- const miniTitle=trafficFront?"DNS TRAFFIC":visual&&page===2?"ACTIVITY":visual&&page===3?"TOP BLOCKED":visual&&page===4?"TOP CLIENTS":title;
+ const frontAction=view==="menu"?(selected===0?"ENABLE":"ACTIONS"):view==="confirm"?(queued?.enabled?"ENABLE?":"PAUSE?"):undefined;
+ const miniTitle=frontAction??(trafficFront?"DNS TRAFFIC":visual&&page===2?"ACTIVITY":visual&&page===3?"TOP BLOCKED":visual&&page===4?"TOP CLIENTS":title);
  const e:Elements=[
   {type:"rectangle",id:"front-bg",x:0,y:0,width:72,height:16,fill:"solid",fill_colors:[black],border_width:0,z_index:0},
   {type:"rectangle",id:"front-edge",x:0,y:15,width:72,height:1,fill:"solid",fill_colors:[tint],border_width:0,z_index:1},
-  {type:"text",id:"state",text:tileFront||historyFront?" ":view==="confirm"?"CONFIRM?":view==="custom"?minutes+" MIN":view==="setup"?"SETUP":miniTitle,font:miniTitle.length<9&&view==="home"&&!trafficFront?"bold":"small",x:36,y:trafficFront?1:miniTitle.length<9&&view==="home"?2:5,align:"top_mid",color:tint,z_index:2},
+  {type:"text",id:"state",text:tileFront||historyFront?" ":view==="custom"?minutes+" MIN":view==="setup"?"SETUP":miniTitle,font:miniTitle.length<9&&view==="home"&&!trafficFront?"bold":"small",x:36,y:trafficFront?1:miniTitle.length<9&&view==="home"?2:5,align:"top_mid",color:tint,z_index:2},
   {type:"rectangle",id:"rear-bg",display:"back",x:0,y:0,width:148,height:80,fill:"solid",fill_colors:[black],border_width:0,z_index:0}
  ];
  const frontText=(id:string,text:string,x:number,y:number,color:string,right=false)=>e.push({
    type:"text",id,text:text||" ",font:"small",x,y,align:right?"top_right":"top_left",color,z_index:3});
+ // Preserve all four tiles. Encode blocking without taking over the screen:
+ // continuous green when enabled, sparse amber for manual off, amber dashes for timed pause.
+ for(let i=0;i<12;i++){
+   const active=!status||stale||status.enabled||view!=="home"||i%(timed?2:3)===0;
+   e.push({type:"rectangle",id:"edge"+i,x:i*6,y:15,width:6,height:1,fill:"solid",fill_colors:[active?tint:black],border_width:0,z_index:2});
+ }
  for(let i=0;i<4;i++){
    const x=i%2*36, y=i<2?0:8, card=cards[i];
-   e.push({type:"rectangle",id:"ft"+i,x,y,width:35,height:7,fill:"solid",fill_colors:[tileFront?card.bg:"#00000000"],border_width:0,z_index:1});
+   e.push({type:"rectangle",id:"ft"+i,x,y,width:35,height:7,fill:"solid",fill_colors:[tileFront?(stale?"#222222FF":card.bg):"#00000000"],border_width:0,z_index:1});
    frontText("fl"+i,tileFront?card.mark:"",x+2,y,card.ink);
-   frontText("fv"+i,tileFront?values[i]:"",x+33,y,white,true);
+   frontText("fv"+i,tileFront?values[i]:"",x+33,y,stale?grey:white,true);
  }
  frontText("front-traffic-left",trafficFront?"C "+short(metrics?.cached):"",2,8,slate);
  frontText("front-traffic-right",trafficFront?"F "+short(metrics?.forwarded):"",70,8,white,true);
@@ -155,13 +162,13 @@ function snapshot():Elements{
  if(view==="setup"||!status&&!loading&&view==="home"){ui(errorLines[lastIssue??"SETUP"]);line("rear-foot","BACK  Exit",70,grey);}
  else if(view==="menu"){ui(["> "+actions[selected],"  "+actions[wrap(selected+1,actions.length)],"  "+actions[wrap(selected+2,actions.length)],"TURN Select / OK Open"]);line("rear-foot","BACK  Cancel",70);}
  else if(view==="confirm"){
-  ui([queued?.enabled?"Resume DNS blocking":queued?.seconds===null?"Pause until resumed":"Pause "+remaining(queued?.seconds??0),
+  ui([queued?.enabled?"Enable DNS blocking":queued?.seconds===null?"Pause until resumed":"Pause "+remaining(queued?.seconds??0),
       queued?.seconds===null&&!queued?.enabled?"No automatic restart":"Applies to this Pi-hole","OK  Confirm","BACK  Do not change"]);
   line("rear-foot","Pi-hole remains online",70);
  } else if(view==="custom"){ui([minutes+" minutes","TURN  Change duration","START  Step 15 minutes","OK  Review pause"]);line("rear-foot","BACK  Cancel",70);}
  else if(page===0){
    ui(["","","",""]);
-   line("rear-foot",stale?"Stale / "+Math.floor((now-since)/1000)+"s  START Retry":now<noticeUntil?notice:statsIssue?"Stats unavailable":fmt(metrics?.clients)+" clients / 24h  OK Actions",70,now<noticeUntil?white:grey);
+   line("rear-foot",stale?"Stale / "+Math.floor((now-since)/1000)+"s  START Retry":now<noticeUntil?notice:statsIssue?"Stats unavailable":status&&!status.enabled?"START Enable / OK Actions":fmt(metrics?.clients)+" clients / 24h  OK Actions",70,now<noticeUntil?white:grey);
  }else if(page===1){
    ui(["Cached     "+fmt(metrics?.cached),"Forwarded "+fmt(metrics?.forwarded),"Total       "+fmt(metrics?.total),stale?"Stale stats; check connection":"Pi-hole  /  Last 24h"]);
    line("rear-foot",foot,70);
@@ -201,7 +208,7 @@ function handle(ev:BusyInputEvent){
  }
  if(ev.action!=="short")return;
  if(ev.key==="back"){
-  if(changeInFlight)return;
+  if(changeInFlight||acceptedCommand)return;
   if(view==="home"){finish();return;}
   if(view==="menu"||view==="setup")view="home";
   else{queued=undefined;view="menu";}
@@ -209,10 +216,12 @@ function handle(ev:BusyInputEvent){
  }
  if(ev.key==="start"){
   if(view==="custom"){ignoreUntil=Date.now()+4000;noticeFor("Step: 15 minutes");}
-  else if(view==="setup"||view==="home")refresh(true);
+  else if(view==="home"&&status&&!status.enabled&&!lastIssue&&Date.now()-since<=21000&&!changeInFlight&&!acceptedCommand){
+   queued={enabled:true,seconds:null};view="confirm";
+  }else if(view==="setup"||view==="home")refresh(true);
   paint();return;
  }
- if(ev.key!=="ok"||changeInFlight)return;
+ if(ev.key!=="ok"||changeInFlight||acceptedCommand)return;
  if(view==="setup"){refresh(true);return;}
  if(view==="home"){
   if(!status){view="setup";refresh(true);}
@@ -223,8 +232,10 @@ function handle(ev:BusyInputEvent){
   else if(selected===5){view="custom";minutes=10;ignoreUntil=0;}
   else{queued={enabled:selected===0,seconds:selected===0||selected===6?null:times[selected]};view="confirm";}
  }else if(view==="custom"){queued={enabled:false,seconds:minutes*60};view="confirm";}
- else if(queued&&!busy){
-   const command=queued;queued=undefined;view="home";page=0;void requestCycle(command);
+ else if(queued){
+   const command=queued;queued=undefined;view="home";page=0;
+   if(busy){acceptedCommand=command;noticeFor("Queued: checking status");}
+   else void requestCycle(command);
  }
  paint();
 }

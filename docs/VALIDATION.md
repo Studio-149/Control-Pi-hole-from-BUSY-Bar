@@ -1,12 +1,12 @@
 # Verification
 
-- Native app ID: `dev.studio149.piholecontrol`. Current candidate 0.2.0.
+- Native app ID: `dev.studio149.piholecontrol`. Current candidate 0.3.0.
 - Build from locked dependencies on Node 24, including typecheck and focused tests.
 - Stock BUSY emulator firmware 1.5.1 / API 27.16.0. Run `BUSY_EMULATOR_DIR=/path/to/busybar-emulator node test/native.mjs` after building. The smoke starts an isolated emulator, explicitly allows only the ephemeral port of its synthetic service, drives real wheel/button input, and writes screenshot evidence under `.busy-test/`. It never uses a live Pi-hole.
 - Disposable Pi-hole FTL interoperability: `bash test/real-ftl.sh` on an isolated ARM64 test computer with Docker and Node 24. That script creates an ephemeral container and fixture credential, binds Web API access to host loopback only, publishes no DNS port, and removes the container on exit. Never substitute your production Pi-hole for this test.
 - Pauses POST only to `/api/dns/blocking` with an explicit boolean and seconds or null. No service stop, network scan, or production topology change. No automatic replay after a lost response. Status is re-read and missing statistics display as unknown.
 - Firmware's stock request path is used for TLS and takes no trust override. The native smoke uses a synthetic HTTP endpoint with explicit opt-in; trusted HTTPS and device settings presentation still need physical Bar qualification. The authentication fixture is not evidence that every external proxy and app-password configuration is compatible.
-- Remaining release gates: direct read-only integration on the physical Bar, normal setup through the Bar Web UI, test an actual generated application password, and verify final candidate screens and trusted HTTPS on the stock hardware. No upstream submission authorized.
+- Remaining release gates: trusted HTTPS on stock hardware and final physical acceptance. No upstream submission authorized.
 
 ## 0.1.0 results
 
@@ -17,3 +17,8 @@
 ## 0.2.0 results
 
 - Typecheck, 11 focused tests and all 20 stock firmware smoke checks passed on the updated dashboard. Both displays were captured through the native firmware and checked visually. The transport source is unchanged from the 0.1.0 isolated FTL 6.9 test.
+
+## 0.3.0 results
+
+- 11 focused tests and 23 stock firmware smoke checks passed. The smoke asserts that only the front status edge changes when blocking is paused, that the Enable shortcut requires confirmation, and that recovery and expiry remain read-only.
+- PiCodex isolated FTL 6.9 test generated an actual application password via the fixture API, checked that configuration administration remained off, and then used that password for stats, timed and indefinite pauses, and confirmed manual enable. The fixture DNS resolver stayed online throughout. The test did not use household settings or credentials.
