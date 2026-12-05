@@ -3,10 +3,10 @@ sourcecode:
   type: git
   location:
     origin: https://github.com/Studio-149/Control-Pi-hole-from-BUSY-Bar.git
-    commit_sha: 65bec49ec01ea136b44a34e65b74ffd0618f13e7
+    commit_sha: b4ac6f8ea4fcff1b84cdcd4169c1f07e7ed32840
 category: utilities
 short_description: "See your Pi-hole v6 stats and pause or resume blocking from your BUSY Bar."
-description: "Control Pi-hole puts four live Pi-hole v6 metrics and blocking status on both displays. A soft green outline means blocking is on, a red edge marks an indefinite pause, and amber segments count down timed pauses. Start/Pause opens a duration picker when blocking is on, or an enable review when off. Both displays show the selected option before you confirm. Setup uses your Bar's Web UI and a Pi-hole application password. The app talks directly to your Pi-hole; there is no companion server, account, or telemetry. Prefer trusted HTTPS. Plain HTTP is opt-in and intended only for a trusted local network. Third-party app, not affiliated with Pi-hole or BUSY."
+description: "Control Pi-hole puts four live Pi-hole v6 metrics and blocking status on both displays. A soft green outline means blocking is on, a dim red outline marks an indefinite pause, and the same outline drains clockwise from top center on a timer. Start/Pause opens a duration picker when blocking is on, or an enable review when off. Both displays show the selected option before you confirm. Setup uses your Bar's Web UI and a Pi-hole application password. The app talks directly to your Pi-hole; there is no companion server, account, or telemetry. Prefer trusted HTTPS. Plain HTTP is opt-in and intended only for a trusted local network. Third-party app, not affiliated with Pi-hole or BUSY."
 changelog: "First Catalog candidate: four live metrics, an active outline and timed countdown, and a direct duration picker on both displays."
 controls:
   start: "Open Pause Duration when blocking is active, review enabling when off, or refresh from Setup."
