@@ -9,8 +9,18 @@ type View="home"|"menu"|"custom"|"confirm"|"setup";
 const pageTitles=["Overview","DNS traffic","Activity / 24h","Top blocked","Top clients"];
 const green="#76F59BFF", amber="#FFD48BFF", slate="#B9CCD7FF";
 const white="#FFFFFFFF", grey="#B8B8B8FF", black="#000000FF";
+const cards=[
+ {mark:"Q",label:"TOTAL QUERIES",ink:"#7DE9FFFF",bg:"#093544FF"},
+ {mark:"B",label:"BLOCKED",ink:"#FFA391FF",bg:"#45201CFF"},
+ {mark:"%",label:"BLOCK RATE",ink:"#FFD487FF",bg:"#403112FF"},
+ {mark:"L",label:"ON LISTS",ink:"#8DE8A8FF",bg:"#173A25FF"},
+];
 const fmt=(x:number|null|undefined)=>x===null||x===undefined?"--":String(x);
-const short=(x:number|null|undefined)=>x===null||x===undefined?"--":x>=1e9?(x/1e9).toFixed(1)+"B":x>=1e6?(x/1e6).toFixed(1)+"M":x>=1e4?(x/1e3).toFixed(1)+"K":String(x);
+const short=(x:number|null|undefined)=>x===null||x===undefined?"--":x>=1e9?(x/1e9).toFixed(x<1e10?1:0)+"B":x>=1e6?(x/1e6).toFixed(x<1e7?1:0)+"M":x>=1e4?(x/1e3).toFixed(x<1e5?1:0)+"K":String(x);
+const grouped=(x:number|null|undefined)=>{
+ if(x===null||x===undefined)return "--";
+ return x>=10000000?short(x):String(x).replace(/\B(?=(\d{3})+(?!\d))/g,",");
+};
 const pad=(n:number)=>n<10?"0"+n:String(n);
 const remaining=(secs:number)=>secs>=3600?Math.floor(secs/3600)+"h "+pad(Math.floor(secs%3600/60))+"m":Math.floor(secs/60)+":"+pad(secs%60);
 const wrap=(i:number,n:number)=>(i+n)%n;
@@ -98,23 +108,49 @@ function snapshot():Elements{
  const title=loading?"CONNECT":changeInFlight?"CHANGING":checking?"CHECKING":stale?"OFFLINE":!status?(lastIssue??"CHECKING"):status.enabled?"ACTIVE":timed?(seconds?"PAUSED "+remaining(seconds):"CHECKING"):"OFF MANUAL";
  const tint=stale||!status?slate:status.enabled?green:amber;
  const foot=stale?(notice==="CHECK STATUS"&&now<noticeUntil?"CHECK STATUS / START":"OFFLINE / START Retry"):now<noticeUntil?notice:"TURN Stats / OK Actions";
+ const nativeHome=view==="home"&&page===0&&!!status&&!loading;
+ const visual=view==="home"&&!!status?.enabled&&!stale&&!checking&&!changeInFlight;
+ const tileFront=visual&&page===0, trafficFront=visual&&page===1, historyFront=visual&&page===2&&!!history.length;
+ const values=[short(metrics?.total),short(metrics?.blocked),metrics?.percent==null?"--":metrics.percent.toFixed(1)+"%",short(metrics?.gravity)];
+ const precise=[grouped(metrics?.total),grouped(metrics?.blocked),values[2],grouped(metrics?.gravity)];
+ const miniTitle=trafficFront?"DNS TRAFFIC":visual&&page===2?"ACTIVITY":visual&&page===3?"TOP BLOCKED":visual&&page===4?"TOP CLIENTS":title;
  const e:Elements=[
   {type:"rectangle",id:"front-bg",x:0,y:0,width:72,height:16,fill:"solid",fill_colors:[black],border_width:0,z_index:0},
   {type:"rectangle",id:"front-edge",x:0,y:15,width:72,height:1,fill:"solid",fill_colors:[tint],border_width:0,z_index:1},
-  {type:"text",id:"state",text:view==="confirm"?"CONFIRM?":view==="custom"?minutes+" MIN":view==="setup"?"SETUP":title,font:title.length<9&&view==="home"?"bold":"small",x:36,y:title.length<9&&view==="home"?2:5,align:"top_mid",color:tint,z_index:2},
+  {type:"text",id:"state",text:tileFront||historyFront?" ":view==="confirm"?"CONFIRM?":view==="custom"?minutes+" MIN":view==="setup"?"SETUP":miniTitle,font:miniTitle.length<9&&view==="home"&&!trafficFront?"bold":"small",x:36,y:trafficFront?1:miniTitle.length<9&&view==="home"?2:5,align:"top_mid",color:tint,z_index:2},
   {type:"rectangle",id:"rear-bg",display:"back",x:0,y:0,width:148,height:80,fill:"solid",fill_colors:[black],border_width:0,z_index:0}
  ];
+ const frontText=(id:string,text:string,x:number,y:number,color:string,right=false)=>e.push({
+   type:"text",id,text:text||" ",font:"small",x,y,align:right?"top_right":"top_left",color,z_index:3});
+ for(let i=0;i<4;i++){
+   const x=i%2*36, y=i<2?0:8, card=cards[i];
+   e.push({type:"rectangle",id:"ft"+i,x,y,width:35,height:7,fill:"solid",fill_colors:[tileFront?card.bg:"#00000000"],border_width:0,z_index:1});
+   frontText("fl"+i,tileFront?card.mark:"",x+2,y,card.ink);
+   frontText("fv"+i,tileFront?values[i]:"",x+33,y,white,true);
+ }
+ frontText("front-traffic-left",trafficFront?"C "+short(metrics?.cached):"",2,8,slate);
+ frontText("front-traffic-right",trafficFront?"F "+short(metrics?.forwarded):"",70,8,white,true);
+ let max=1;for(const h of history)max=Math.max(max,h??0);
+ for(let i=0;i<24;i++){
+   const val=history[i], h=Math.max(1,Math.round((val??0)/max*13));
+   e.push({type:"rectangle",id:"fg"+i,x:i*3+1,y:14-h,width:2,height:h,fill:"solid",fill_colors:[historyFront?(val==null?"#152D35FF":"#6FDFF3FF"):"#00000000"],border_width:0,z_index:1});
+ }
  const line=(id:string,text:string,y:number,color=grey,x=3, right=false,bold=false)=>e.push({type:"text",id,display:"back",text:text||" ",font:bold?"bold":"small",color,x,y,align:right?"top_right":"top_left",z_index:2});
  const rule=(id:string,x:number,y:number,width:number,height:number,color:string)=>e.push({type:"rectangle",id,display:"back",x,y,width,height,fill:"solid",fill_colors:[color],border_width:0,z_index:1});
  const header=view==="setup"||!status&&!loading?"CONNECT PI-HOLE":view==="menu"?"BLOCKING ACTIONS":view==="confirm"?"CONFIRM CHANGE":view==="custom"?"CUSTOM PAUSE":pageTitles[page].toUpperCase();
  line("rear-head",header,2,white,3,false,true);
- line("rear-page",view==="home"&&status?(page+1)+"/"+(cfg?.names?5:3):"",4,grey,144,true);
+ line("rear-page",view==="home"&&status?(nativeHome?title:(page+1)+"/"+(cfg?.names?5:3)):"",4,nativeHome&&!stale?white:grey,144,true);
  rule("rear-rule",3,16,141,1,"#484848FF");
  const ui=(s:string[])=>{for(let i=0;i<4;i++)line("row"+i,s[i]||"",22+11*i,i===0?white:grey);};
- let max=1;for(const h of history)max=Math.max(max,h??0);
  for(let i=0;i<24;i++){const value=view==="home"&&page===2?history[i]:null;
    const length=value===null||value===undefined?1:Math.max(1,Math.round(value/max*23));
-   rule("graph"+i,4+i*6,56-length,4,length,view!=="home"||page!==2?black:value===null||value===undefined?"#323232FF":"#BEBEBEFF");
+   rule("graph"+i,4+i*6,56-length,4,length,view!=="home"||page!==2?"#00000000":value===null||value===undefined?"#323232FF":"#BEBEBEFF");
+ }
+ for(let i=0;i<4;i++){
+   const x=3+(i%2)*72, y=i<2?20:43;
+   rule("rear-card"+i,x,y,69,21,nativeHome?"#222222FF":"#00000000");
+   line("rear-label"+i,nativeHome?cards[i].label:"",y+1,grey,x+3);
+   line("rear-value"+i,nativeHome?precise[i]:"",y+8,white,x+3,false,true);
  }
  if(view==="setup"||!status&&!loading&&view==="home"){ui(errorLines[lastIssue??"SETUP"]);line("rear-foot","BACK  Exit",70,grey);}
  else if(view==="menu"){ui(["> "+actions[selected],"  "+actions[wrap(selected+1,actions.length)],"  "+actions[wrap(selected+2,actions.length)],"TURN Select / OK Open"]);line("rear-foot","BACK  Cancel",70);}
@@ -124,11 +160,8 @@ function snapshot():Elements{
   line("rear-foot","Pi-hole remains online",70);
  } else if(view==="custom"){ui([minutes+" minutes","TURN  Change duration","START  Step 15 minutes","OK  Review pause"]);line("rear-foot","BACK  Cancel",70);}
  else if(page===0){
-   ui(["Queries "+short(metrics?.total)+"   Blocked "+short(metrics?.blocked),
-       "Blocked "+(metrics?.percent==null?"--":metrics.percent.toFixed(1)+"%")+"   Clients "+short(metrics?.clients),
-       "Blocklist "+short(metrics?.gravity),
-       stale?"Last seen "+Math.floor((now-since)/1000)+"s ago":statsIssue?"Stats not available":"Pi-hole  /  Last 24h"]);
-   line("rear-foot",foot,70,now<noticeUntil?white:grey);
+   ui(["","","",""]);
+   line("rear-foot",stale?"Stale / "+Math.floor((now-since)/1000)+"s  START Retry":now<noticeUntil?notice:statsIssue?"Stats unavailable":fmt(metrics?.clients)+" clients / 24h  OK Actions",70,now<noticeUntil?white:grey);
  }else if(page===1){
    ui(["Cached     "+fmt(metrics?.cached),"Forwarded "+fmt(metrics?.forwarded),"Total       "+fmt(metrics?.total),stale?"Stale stats; check connection":"Pi-hole  /  Last 24h"]);
    line("rear-foot",foot,70);
@@ -198,6 +231,6 @@ function handle(ev:BusyInputEvent){
 const tick=setInterval(()=>{
  if(!busy&&(Date.now()>=nextPoll||pendingCheck))void requestCycle();
  paint();
-},350);
+},420);
 detached=listen("input",handle);
 paint();void requestCycle();

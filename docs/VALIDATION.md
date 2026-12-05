@@ -1,6 +1,6 @@
 # Verification
 
-- Native app ID: `dev.studio149.piholecontrol`. Candidate 0.1.0.
+- Native app ID: `dev.studio149.piholecontrol`. Current candidate 0.2.0.
 - Build from locked dependencies on Node 24, including typecheck and focused tests.
 - Stock BUSY emulator firmware 1.5.1 / API 27.16.0. Run `BUSY_EMULATOR_DIR=/path/to/busybar-emulator node test/native.mjs` after building. The smoke starts an isolated emulator, explicitly allows only the ephemeral port of its synthetic service, drives real wheel/button input, and writes screenshot evidence under `.busy-test/`. It never uses a live Pi-hole.
 - Disposable Pi-hole FTL interoperability: `bash test/real-ftl.sh` on an isolated ARM64 test computer with Docker and Node 24. That script creates an ephemeral container and fixture credential, binds Web API access to host loopback only, publishes no DNS port, and removes the container on exit. Never substitute your production Pi-hole for this test.
@@ -13,3 +13,7 @@
 - Locked build, TypeScript and 11 focused tests passed on Mac and PiCodex (Linux ARM64).
 - Stock firmware smoke: 20 checks passed, including bad credentials and recovery, bounded stats, confirmation/cancel, timed and custom pause, app restart during pause, external state changes, and indefinite pause with a lost write acknowledgement. See the [native report](native-validation.json) and [screens](SCREENSHOTS.md).
 - PiCodex disposable Pi-hole 2026.11.0 / FTL 6.9: authenticated summary/history/top-list reads, timed pause and expiry, no timer reset, indefinite pause and manual resume. DNS responded inside the fixture during both pause types. The test used the container's temporary admin password to validate the wire protocol. No production Pi-hole, DNS settings or physical Bar were changed.
+
+## 0.2.0 results
+
+- Typecheck, 11 focused tests and all 20 stock firmware smoke checks passed on the updated dashboard. Both displays were captured through the native firmware and checked visually. The transport source is unchanged from the 0.1.0 isolated FTL 6.9 test.

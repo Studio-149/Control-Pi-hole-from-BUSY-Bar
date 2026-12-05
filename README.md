@@ -4,7 +4,7 @@ A standalone, third-party Pi-hole v6 dashboard and blocking controller for BUSY 
 
 ![Original front and rear launcher icons](docs/control-pi-hole-icons.png)
 
-**Status:** 0.1.0 development preview. Not yet in the BUSY Catalog.
+**Status:** 0.2.0 development preview. Not yet in the BUSY Catalog.
 
 ## Connect
 
@@ -19,7 +19,7 @@ A standalone, third-party Pi-hole v6 dashboard and blocking controller for BUSY 
 - **Turn the wheel** to browse the overview, cached/forwarded queries, and 24-hour chart. Client and blocked-domain rankings are off by default; enable them in settings if you want those names visible on your desk. Pi-hole privacy restrictions still apply.
 - **Press the wheel** for actions. Review, then confirm **Resume**, a **30-second, 2-, 5-, or 15-minute pause**, a **custom pause** (1–1,440 minutes), or **Pause until resumed**. Back cancels without sending a change. Start/Pause in the custom picker enables 15-minute detents for four seconds; otherwise each detent is one minute.
 - Pi-hole performs the pause, not the Bar. A timed pause expires even if the Bar is off. DNS stays running. An indefinite pause has no automatic restart. To change the duration of a pause already in progress, resume blocking first; the app never silently restarts another timer.
-- The front distinguishes **ACTIVE**, **PAUSED** with countdown, **OFF MANUAL**, and **OFFLINE**. The app re-reads confirmed state after a change and checks for external changes while open. A lost write acknowledgement is reconciled, not automatically retried. No background monitoring while the app is closed.
+- The overview shows the same four stats on both displays: total queries, blocked queries, blocked percentage and domains on lists. The front abbreviates numbers to fit and shows a compact version of the 24-hour chart. The green edge means blocking is active. The front prioritizes **PAUSED** with countdown, **OFF MANUAL**, and **OFFLINE**. The app re-reads confirmed state after a change and checks for external changes while open. A lost write acknowledgement is reconciled, not automatically retried. No background monitoring while the app is closed.
 
 Settings stay on your Bar. Pi-hole statistics and hostnames are read in memory, not shipped to Studio 149. Synthetic data is used for testing and gallery captures.
 
