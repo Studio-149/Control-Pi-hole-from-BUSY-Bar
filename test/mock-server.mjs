@@ -28,9 +28,6 @@ export async function fixture(host) {
    return reply(200,block());
   }
   if(path==='/proxy/api/stats/summary')return reply(200,{queries:{total:28436,blocked:4031,percent_blocked:14.17,forwarded:15642,cached:8763},clients:{active:14},gravity:{domains_being_blocked:118943}});
-  if(path==='/proxy/api/history')return reply(200,{history:Array.from({length:144},(_,i)=>({timestamp:1700120000+i*600,total:(i*17)%90+Math.floor((i%24)*4),blocked:4,cached:12,forwarded:16}))});
-  if(path==='/proxy/api/stats/top_domains?blocked=true&count=3')return reply(200,{domains:[{domain:'ads.example',count:1104},{domain:'track.example',count:340}]});
-  if(path==='/proxy/api/stats/top_clients?count=3')return reply(200,{clients:[{name:'fixture-laptop',count:1104},{name:'fixture-tablet',count:340}]});
   reply(404,{});
  });
  await new Promise((ok,no)=>{server.once('error',no);server.listen(0,host,ok);});

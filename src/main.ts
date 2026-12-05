@@ -1,12 +1,12 @@
 import { device } from "@shared/device";
 import manifest from "./appmeta/manifest.json";
 import { api, configOf, problem } from "./pihole.ts";
-import type { Blocking, Config, Problem, Rank, Summary } from "./pihole.ts";
+import type { Blocking, Config, Problem, Summary } from "./pihole.ts";
 
 type Elements=Parameters<typeof device.DisplayDraw>[0]["elements"];
 type Command={enabled:boolean;seconds:number|null};
 type View="home"|"menu"|"custom"|"confirm"|"setup";
-const pageTitles=["Overview","DNS traffic","Activity / 24h","Top blocked","Top clients"];
+const pageTitles=["Overview","DNS traffic"];
 const green="#76F59BFF", amber="#FFD48BFF", slate="#B9CCD7FF";
 const white="#FFFFFFFF", grey="#B8B8B8FF", black="#000000FF";
 const cards=[
@@ -38,8 +38,8 @@ const errorLines:Record<Problem, string[]> = {
 };
 let view:View="home", page=0, selected=0, minutes=10, queued:Command|undefined, acceptedCommand:Command|undefined;
 let cfg:Config|undefined, client:ReturnType<typeof api>|undefined;
-let status:Blocking|undefined, since=0, lastStats=0, lastHistory=0, lastRank=[0,0];
-let metrics:Summary|undefined, history:(number|null)[]=[], ranking:[Rank[],Rank[]]=[[],[]];
+let status:Blocking|undefined, since=0, lastStats=0;
+let metrics:Summary|undefined;
 let lastIssue:Problem|undefined, statsIssue=false, busy=false, loading=true, running=true, pendingCheck=false, checking=false, changeInFlight=false;
 let notice="", noticeUntil=0, nextPoll=0, settingsLoad=true, ignoreUntil=0;
 let drawInFlight=false, redraw=false, acknowledged:Record<string,string>={}, drawNext=0, detached=()=>{};
@@ -63,14 +63,14 @@ async function requestCycle(command?:Command){
    const fields=await device.AppsSettingsGet({app_id:manifest.id},{timeout:2000});
    let next:Config;
    try{next=configOf(fields.values);}catch(e){if(client)await client.logout();cfg=client=undefined;status=metrics=undefined;throw e;}
-   if(!cfg||cfg.base!==next.base||cfg.password!==next.password||cfg.names!==next.names){
+   if(!cfg||cfg.base!==next.base||cfg.password!==next.password){
     if(client)await client.logout();
     cfg=next;client=api(next,async(url,method,headers,body)=>{
       // Stock fetch does not follow redirects and uses built-in TLS trust.
       const res=await fetch(url,{method,headers,body,redirect:"manual"});
       return {status:res.status,read:()=>res.text()};
     });
-    status=metrics=undefined; page=0; history=[];ranking=[[],[]];since=lastStats=lastHistory=0;lastRank=[0,0];statsIssue=false;
+    status=metrics=undefined; page=0; since=lastStats=0;statsIssue=false;
    }
   }
   if(!running)return;
@@ -82,16 +82,11 @@ async function requestCycle(command?:Command){
    noticeFor(receipt.result==="CONFIRMED"?(command.enabled?"Blocking resumed":command.seconds===null?"Paused until resumed":"Timed pause confirmed"):receipt.result);
   }else accept(await client.state());
   if(!running)return;
-  const now=Date.now(), target=page;
+  const now=Date.now();
   nextPoll=now+(status?.seconds!==null&&status?.seconds!==undefined&&status.seconds<=15?2500:6000);
   if(lastIssue===undefined&&now-lastStats>30000){
    lastStats=now;
    try{metrics=await client.summary();statsIssue=false;}catch{statsIssue=true;}
-  }
-  if(running&&view==="home"&&target===2&&now-lastHistory>60000){
-    lastHistory=now;try{history=await client.history();}catch{history=[];}
-  } else if(running&&view==="home"&&target>=3&&cfg?.names&&now-lastRank[target-3]>60000){
-    lastRank[target-3]=now;try{ranking[target-3]=await client.rank(target===4);}catch{ranking[target-3]=[];}
   }
  }catch(e){lastIssue=problem(e);nextPoll=Date.now()+(lastIssue==="AUTH FAILED"||lastIssue==="WAIT & RETRY"?30000:8000);}
  finally{
@@ -101,43 +96,23 @@ async function requestCycle(command?:Command){
  }
 }
 function refresh(withSettings=false){if(withSettings)settingsLoad=true;if(busy){pendingCheck=true;return;}void requestCycle();}
-// A single retained image per display replaces 61 rectangle overlays.
+// One retained image renders the front tiles and blocking-status edge.
 function xpm(rows:string[], palette:string[]){
  return ["! XPM2",rows[0].length+" "+rows.length+" "+palette.length+" 1",...palette,...rows].join("\n");
 }
-function frontLayer(tiles:boolean, chart:boolean, stale:boolean, tint:string, dash:number, data:(number|null)[], max:number){
+function frontLayer(tiles:boolean, stale:boolean, tint:string, dash:number){
  const rows:string[]=[];
  for(let y=0;y<15;y++){
   if(tiles&&(y<7||y>=8)){
    const row=y<7?0:2;
    rows.push((stale?"s":String(row)).repeat(35)+"."+(stale?"s":String(row+1)).repeat(35)+".");
-  }else if(chart&&y<14){
-   let line="";
-   for(let i=0;i<24;i++){
-    const v=data[i], h=Math.max(1,Math.round((v??0)/max*13));
-    line+="."+(y>=14-h?(v==null?"d":"g"):"." ).repeat(2);
-   }
-   rows.push(line);
   }else rows.push(".".repeat(72));
  }
  let edge="";
  for(let i=0;i<12;i++)edge+=(i%dash===0?"e":".").repeat(6);
  rows.push(edge);
- return xpm(rows,[". c #000000","s c #222222","d c #152D35","g c #6FDFF3","e c "+tint.slice(0,7),
+ return xpm(rows,[". c #000000","s c #222222","e c "+tint.slice(0,7),
     ...cards.map((c,i)=>i+" c "+c.bg.slice(0,7))]);
-}
-function rearChart(visible:boolean, data:(number|null)[], max:number){
- if(!visible)return xpm(["."],[". c #000000"]);
- const rows:string[]=[];
- for(let y=0;y<23;y++){
-  let line="";
-  for(let i=0;i<24;i++){
-   const v=data[i], h=Math.max(1,Math.round((v??0)/max*23));
-   line+=(y>=23-h?(v==null?"d":"g"):"." ).repeat(4)+"..";
-  }
-  rows.push(line);
- }
- return xpm(rows,[". c #000000","d c #323232","g c #BEBEBE"]);
 }
 function snapshot():Elements{
  const now=Date.now(), timed=status&&!status.enabled&&status.seconds!==null;
@@ -145,19 +120,18 @@ function snapshot():Elements{
  const stale=!!status&&(!!lastIssue||now-since>21000);
  const title=loading?"CONNECT":changeInFlight?"CHANGING":checking?"CHECKING":stale?"OFFLINE":!status?(lastIssue??"CHECKING"):status.enabled?"ACTIVE":timed?(seconds?"PAUSED "+remaining(seconds):"CHECKING"):"OFF MANUAL";
  const tint=stale||!status?slate:status.enabled?green:amber;
- const foot=stale?(notice==="CHECK STATUS"&&now<noticeUntil?"CHECK STATUS / START":"OFFLINE / START Retry"):now<noticeUntil?notice:"TURN Stats / OK Actions";
+ const foot=stale?(notice==="CHECK STATUS"&&now<noticeUntil?"CHECK STATUS / START":"OFFLINE / START Retry"):now<noticeUntil?notice:"TURN Overview / OK Actions";
  const nativeHome=view==="home"&&page===0&&!!status&&!loading;
  const visual=view==="home"&&!!status&&!!metrics;
- const tileFront=visual&&page===0, trafficFront=visual&&page===1, historyFront=visual&&page===2&&!!history.length;
+ const tileFront=visual&&page===0, trafficFront=visual&&page===1;
  const values=[short(metrics?.total),short(metrics?.blocked),metrics?.percent==null?"--":metrics.percent.toFixed(1)+"%",short(metrics?.gravity)];
  const precise=[grouped(metrics?.total),grouped(metrics?.blocked),values[2],grouped(metrics?.gravity)];
  const frontAction=view==="menu"?(selected===0?"ENABLE":"ACTIONS"):view==="confirm"?(queued?.enabled?"ENABLE?":"PAUSE?"):undefined;
- const miniTitle=frontAction??(trafficFront?"DNS TRAFFIC":visual&&page===2?"ACTIVITY":visual&&page===3?"TOP BLOCKED":visual&&page===4?"TOP CLIENTS":title);
- let max=1;for(const h of history)max=Math.max(max,h??0);
+ const miniTitle=frontAction??(trafficFront?"DNS TRAFFIC":title);
  const dash=!status||stale||status.enabled||view!=="home"?1:timed?2:3;
  const e:Elements=[
-  {type:"xpmbitmap",id:"front-layer",x:0,y:0,data:frontLayer(tileFront,historyFront,stale,tint,dash,history,max),z_index:0},
-  {type:"text",id:"state",text:tileFront||historyFront?" ":view==="custom"?minutes+" MIN":view==="setup"?"SETUP":miniTitle,font:miniTitle.length<9&&view==="home"&&!trafficFront?"bold":"small",x:36,y:trafficFront?1:miniTitle.length<9&&view==="home"?2:5,align:"top_mid",color:tint,z_index:2},
+  {type:"xpmbitmap",id:"front-layer",x:0,y:0,data:frontLayer(tileFront,stale,tint,dash),z_index:0},
+  {type:"text",id:"state",text:tileFront?" ":view==="custom"?minutes+" MIN":view==="setup"?"SETUP":miniTitle,font:miniTitle.length<9&&view==="home"&&!trafficFront?"bold":"small",x:36,y:trafficFront?1:miniTitle.length<9&&view==="home"?2:5,align:"top_mid",color:tint,z_index:2},
   {type:"rectangle",id:"rear-bg",display:"back",x:0,y:0,width:148,height:80,fill:"solid",fill_colors:[black],border_width:0,z_index:0}
  ];
  const frontText=(id:string,text:string,x:number,y:number,color:string,right=false)=>e.push({
@@ -171,10 +145,9 @@ function snapshot():Elements{
  const rule=(id:string,x:number,y:number,width:number,height:number,color:string)=>e.push({type:"rectangle",id,display:"back",x,y,width,height,fill:"solid",fill_colors:[color],border_width:0,z_index:1});
  const header=view==="setup"||!status&&!loading?"CONNECT PI-HOLE":view==="menu"?"BLOCKING ACTIONS":view==="confirm"?"CONFIRM CHANGE":view==="custom"?"CUSTOM PAUSE":pageTitles[page].toUpperCase();
  line("rear-head",header,2,white,3,false,true);
- line("rear-page",view==="home"&&status?(nativeHome?title:(page+1)+"/"+(cfg?.names?5:3)):"",4,nativeHome&&!stale?white:grey,144,true);
+ line("rear-page",view==="home"&&status?(nativeHome?title:(page+1)+"/"+pageTitles.length):"",4,nativeHome&&!stale?white:grey,144,true);
  rule("rear-rule",3,16,141,1,"#484848FF");
  const ui=(s:string[])=>{for(let i=0;i<4;i++)line("row"+i,s[i]||"",22+11*i,i===0?white:grey);};
- e.push({type:"xpmbitmap",display:"back",id:"chart",x:4,y:33,data:rearChart(view==="home"&&page===2,history,max),z_index:1});
  for(let i=0;i<4;i++){
    const x=3+(i%2)*72, y=i<2?20:43;
    rule("rear-card"+i,x,y,nativeHome?69:1,nativeHome?21:1,nativeHome?"#222222FF":"#00000000");
@@ -191,16 +164,10 @@ function snapshot():Elements{
  else if(page===0){
    ui(["","","",""]);
    line("rear-foot",stale?"Stale / "+Math.floor((now-since)/1000)+"s  START Retry":now<noticeUntil?notice:statsIssue?"Stats unavailable":status&&!status.enabled?"START Enable / OK Actions":fmt(metrics?.clients)+" clients / 24h  OK Actions",70,now<noticeUntil?white:grey);
- }else if(page===1){
+ }else{
    ui(["Cached     "+fmt(metrics?.cached),"Forwarded "+fmt(metrics?.forwarded),"Total       "+fmt(metrics?.total),stale?"Stale stats; check connection":"Pi-hole  /  Last 24h"]);
    line("rear-foot",foot,70);
- }else if(page===2){
-   ui([history.length?"":"No history available","","","Queries/hour   older > now"]);
-   line("rear-foot",foot,70);
- }else{
-   const rows=ranking[page-3];
-   ui(rows.length? rows.map((r,i)=>(i+1)+" "+r.label.slice(0,18)+" "+short(r.count)).concat(stale?"Stale / Last 24h":"Last 24h") : ["No visible entries","Server privacy may hide data"]);
-   line("rear-foot",foot,70);
+
  }
  return e;
 }
@@ -234,7 +201,7 @@ function handle(ev:BusyInputEvent){
  if(ev.key==="encoder"){
   if(view==="menu")selected=wrap(selected+ev.delta,actions.length);
   else if(view==="custom")minutes=Math.min(1440,Math.max(1,minutes+ev.delta*(Date.now()<ignoreUntil?15:1)));
-  else if(view==="home"&&status){page=wrap(page+ev.delta,cfg?.names?5:3);if(page>=2&&Date.now()-(page===2?lastHistory:lastRank[page-3])>60000)refresh();}
+  else if(view==="home"&&status)page=wrap(page+ev.delta,pageTitles.length);
   paint();return;
  }
  if(ev.action!=="short")return;

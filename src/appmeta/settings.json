@@ -4,7 +4,6 @@
   "fields": {
     "address": {"type":"string","label":"Pi-hole dashboard URL","description":"An explicit https:// URL, or http:// only on your trusted LAN. Include any custom port or proxy prefix.","default":"","max_length":180},
     "password": {"type":"string","label":"Pi-hole app password","description":"Use a Pi-hole v6 application password. Enter it here only, not in the URL.","default":"","max_length":128,"sensitive":true},
-    "plain_http": {"type":"boolean","label":"Allow plaintext HTTP","description":"Trusted LAN only. Password and session are not encrypted over HTTP. Leave off for HTTPS.","default":false},
-    "show_names": {"type":"boolean","label":"Show top domains and client names","description":"Off by default for a desk display. Respects the server's privacy settings.","default":false}
+    "plain_http": {"type":"boolean","label":"Allow plaintext HTTP","description":"Trusted LAN only. Password and session are not encrypted over HTTP. Leave off for HTTPS.","default":false}
   }
 }

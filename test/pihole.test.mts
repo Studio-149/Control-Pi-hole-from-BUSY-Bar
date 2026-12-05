@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {api,configOf,parseBlocking,parseSummary,historyBins,ranks} from '../src/pihole.ts';
+import {api,configOf,parseBlocking,parseSummary} from '../src/pihole.ts';
 const proto={address:'https://Pi.Hole:9443/dns/admin/',password:'fixture-only',show_names:true};
 test('normalize a dashboard URL without crossing its origin',()=>{
- assert.deepEqual(configOf(proto),{base:'https://pi.hole:9443/dns/api',password:'fixture-only',names:true});
+ assert.deepEqual(configOf(proto),{base:'https://pi.hole:9443/dns/api',password:'fixture-only'});
  assert.equal(configOf({address:'http://192.168.10.2:8080/api/',plain_http:true}).base,'http://192.168.10.2:8080/api');
 });
 test('refuse missing URL, plaintext without opt-in, credentials and ambiguities',()=>{
@@ -19,19 +19,12 @@ test('blocking state distinguishes indefinite, timed and malformed',()=>{
  assert.throws(()=>parseBlocking({blocking:'disabled'}),/BAD REPLY/);
  assert.throws(()=>parseBlocking({blocking:true,timer:null}),/NOT PI-HOLE/);
 });
-test('summary missing metrics are unknown, not zero; lists bounded and clean',()=>{
+test('summary missing metrics are unknown, not zero',()=>{
  assert.deepEqual(parseSummary({queries:{total:0,percent_blocked:150},clients:{active:3}}),
  {total:0,blocked:null,percent:null,clients:3,gravity:null,cached:null,forwarded:null});
- assert.deepEqual(ranks({domains:[{domain:'a\nb',count:3},{domain:'none',count:-3},{domain:'y',count:7},{domain:'never',count:1}]},false),
- [{label:'a?b',count:3},{label:'y',count:7}]);
-});
-test('history keeps zero, separates older buckets and bounds malformed rows',()=>{
- let b=historyBins({history:[{timestamp:360000,total:0},{timestamp:360300,total:8},{timestamp:363600,total:3}]});
- assert.equal(b.length,24);assert.equal(b.at(-1),3);assert.equal(b.at(-2),8);assert.equal(b[0],null);
- assert.deepEqual(historyBins({history:Array(169).fill({timestamp:1,total:4})}),[]);
 });
 function fixture(){
- let status={blocking:'enabled',timer:null as number|null}, auth=false, writes=0, logins=0, logouts=0, protectedReads=0,listCalls=0;
+ let status={blocking:'enabled',timer:null as number|null}, auth=false, writes=0, logins=0, logouts=0, protectedReads=0;
  let lost=false, drop=false, redirect=false, rejectAuth=false, blockAfterWrite=false;
  const client=api(configOf(proto),async(url,method,headers,body)=>{
   const path=url.split('/api')[1];
@@ -47,15 +40,16 @@ function fixture(){
    if(blockAfterWrite)redirect=true;
    if(lost)throw Error('timeout');data=status;
   }else if(path==='/dns/blocking'){data=status;}
-  else if(path.includes('top_')){listCalls++;data={clients:[],domains:[]};}
+  else if(path==='/stats/summary'){data={queries:{total:42}};}
+  else assert.fail('Unexpected path: '+path);
   return {status:code,read:async()=>JSON.stringify(data)};
  });
- return {client,get status(){return status;},get writes(){return writes;},get logins(){return logins;},get stats(){return [protectedReads,listCalls,logouts];},
+ return {client,get status(){return status;},get writes(){return writes;},get logins(){return logins;},get stats(){return [protectedReads,logouts];},
   expire(){auth=false;},loseAck(){lost=true;},dropWrite(){drop=true;},deny(){rejectAuth=true;},redirect(){redirect=true;},blockReadsAfterPost(){blockAfterWrite=true;}};
 }
 test('read-only setup logs in only when required; renew and release',async()=>{
  const f=fixture();assert.equal((await f.client.state()).enabled,true);assert.equal(f.writes,0);assert.equal(f.logins,1);
- f.expire();await f.client.state();assert.equal(f.logins,2);await f.client.logout();assert.deepEqual(f.stats,[2,0,1]);
+ f.expire();await f.client.state();assert.equal(f.logins,2);await f.client.logout();assert.deepEqual(f.stats,[2,1]);
 });
 test('bad credentials back off and never write; redirects are rejected',async()=>{
  const f=fixture();f.deny();await assert.rejects(f.client.state(),/AUTH FAILED/);
@@ -79,7 +73,9 @@ test('lost pause reply is reconciled, never replayed',async()=>{
 test('an unverifiable change never claims success',async()=>{
  const f=fixture();f.blockReadsAfterPost();assert.deepEqual(await f.client.set({enabled:false,seconds:null}),{result:'CHECK STATUS'});assert.equal(f.writes,1);
 });
-test('name privacy toggle keeps ranking endpoints uncalled by default',async()=>{
- let visited=0;const g=api(configOf({address:'https://pi.hole'}),async()=>{visited++;throw Error('unexpected');});
- assert.deepEqual(await g.rank(false),[]);assert.deepEqual(await g.rank(true),[]); assert.equal(visited,0);
+test('legacy name setting is ignored; the client exposes only aggregate reads and blocking controls',async()=>{
+ const f=fixture();
+ assert.deepEqual(Object.keys(f.client).sort(),['logout','set','state','summary']);
+ assert.equal((await f.client.summary()).total,42);
+ assert.equal(f.writes,0);
 });

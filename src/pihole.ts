@@ -1,8 +1,7 @@
 export type Problem = "SETUP" | "BAD URL" | "HTTP LOCKED" | "AUTH FAILED" | "OFFLINE" | "NOT PI-HOLE" | "BAD REPLY" | "WAIT & RETRY";
-export type Config = { base: string; password: string; names: boolean };
+export type Config = { base: string; password: string };
 export type Blocking = { enabled: boolean; seconds: number | null };
 export type Summary = { total: number | null; blocked: number | null; percent: number | null; clients: number | null; gravity: number | null; cached: number | null; forwarded: number | null };
-export type Rank = { label: string; count: number };
 type Json = Record<string, unknown>;
 export type Transport = (url: string, method: string, headers: Record<string,string>, body?: string) => Promise<{status: number; read: () => Promise<string>}>;
 const obj = (x: unknown): Json => x && typeof x === "object" && !Array.isArray(x) ? x as Json : {};
@@ -30,7 +29,7 @@ export function configOf(values: unknown): Config {
       (port&&(Number(port)<1||Number(port)>65535))||path.includes("//")||path.split("/").some(x=>x==="."||x==="..")) throw Error("BAD URL");
   if (parts[1]==="http" && v.plain_http!==true) throw Error("HTTP LOCKED");
   const prefix=path.replace(/\/(?:admin(?:\/index\.php)?|api)$/,"");
-  return {base:parts[1]+"://"+host+(port?":"+port:"")+prefix+"/api",password:typeof v.password==="string"?v.password:"",names:v.show_names===true};
+  return {base:parts[1]+"://"+host+(port?":"+port:"")+prefix+"/api",password:typeof v.password==="string"?v.password:""};
 }
 export function parseBlocking(x: unknown): Blocking {
   const a=obj(x);
@@ -44,38 +43,12 @@ export function parseSummary(x: unknown): Summary {
   const p=finite(q.percent_blocked);
   return {total:count(q.total),blocked:count(q.blocked),percent:p!==null&&p<=100?p:null,clients:count(obj(d.clients).active),gravity:count(obj(d.gravity).domains_being_blocked),cached:count(q.cached),forwarded:count(q.forwarded)};
 }
-export function historyBins(x: unknown): (number|null)[] {
-  const h=obj(x).history;
-  if (!Array.isArray(h)||h.length===0||h.length>168) return [];
-  let latest=0;
-  for (const raw of h) latest=Math.max(latest,finite(obj(raw).timestamp)||0);
-  if(!latest) return [];
-  const bins: (number|null)[]=Array(24).fill(null), hour=Math.floor(latest/3600);
-  for (const raw of h) {
-    const row=obj(raw),ts=finite(row.timestamp),n=count(row.total);
-    if (ts===null||n===null) continue;
-    const i=23-hour+Math.floor(ts/3600);
-    if(i>=0&&i<24) bins[i]=(bins[i]??0)+n;
-  }
-  return bins;
-}
-const cleanLabel = (v: string) => v.replace(/[^\x20-\x7e]/g,"?").slice(0,22);
-export function ranks(x: unknown, client: boolean): Rank[] {
-  const a=obj(x)[client?"clients":"domains"];
-  if(!Array.isArray(a)) return [];
-  const out: Rank[]=[];
-  for(const raw of a.slice(0,3)){
-    const row=obj(raw),n=count(row.count),label=client?row.name||row.ip:row.domain;
-    if(n!==null&&typeof label==="string"&&label) out.push({label:cleanLabel(label),count:n});
-  }
-  return out;
-}
 type Change = { enabled: boolean; seconds: number | null };
 export type ChangeResult = { state?: Blocking; result: "CONFIRMED" | "NOT CHANGED" | "CHECK STATUS" };
 export function api(config: Config, send: Transport) {
   let sid="";
   let authBackoff=0;
-  async function request(path: string, method = "GET", data?: unknown, cap=2400) {
+  async function request(path: string, method = "GET", data?: unknown) {
     const headers:Record<string,string>={};
     if(data!==undefined) headers["Content-Type"]="application/json";
     if(sid&&path!=="/auth") headers["X-FTL-SID"]=sid;
@@ -85,7 +58,7 @@ export function api(config: Config, send: Transport) {
     if(r.status===404||r.status===405||(r.status>=300&&r.status<400)) throw Error("NOT PI-HOLE");
     if(r.status!==200) throw Error("OFFLINE");
     const text=await r.read();
-    if(text.length>cap) throw Error("BAD REPLY");
+    if(text.length>2400) throw Error("BAD REPLY");
     try{return JSON.parse(text) as unknown;}catch{throw Error("BAD REPLY");}
   }
   async function login() {
@@ -97,9 +70,9 @@ export function api(config: Config, send: Transport) {
       sid=session.sid;
     } catch (e) { authBackoff=Date.now()+30000; throw e; }
   }
-  async function get(path: string, cap?: number) {
-    try{return await request(path,"GET",undefined,cap);}
-    catch(e){if(problem(e)!=="AUTH FAILED")throw e;await login();return await request(path,"GET",undefined,cap);}
+  async function get(path: string) {
+    try{return await request(path);}
+    catch(e){if(problem(e)!=="AUTH FAILED")throw e;await login();return await request(path);}
   }
   const state=async()=>parseBlocking(await get("/dns/blocking"));
   async function set(change: Change): Promise<ChangeResult> {
@@ -123,5 +96,5 @@ export function api(config: Config, send: Transport) {
     const token=sid;sid="";
     try {const response=await send(config.base+"/auth","DELETE",{"X-FTL-SID":token});if(response.status===200)await response.read();} catch {/* expires on server */}
   }
-  return {state,set,logout,summary:async()=>parseSummary(await get("/stats/summary")),history:async()=>historyBins(await get("/history",19000)),rank:async(client:boolean)=> config.names?ranks(await get(client?"/stats/top_clients?count=3":"/stats/top_domains?blocked=true&count=3",4000),client):[]};
+  return {state,set,logout,summary:async()=>parseSummary(await get("/stats/summary"))};
 }

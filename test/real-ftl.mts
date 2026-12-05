@@ -31,16 +31,13 @@ const cfg=await transport('/config','GET',check.sid);
 assert.equal(cfg.config.webserver.api.app_sudo,false);
 await transport('/auth','DELETE',check.sid);
 let wrote=0;
-const f=api({base,password,names:true},async(url,method,headers,body)=>{
+const f=api({base,password},async(url,method,headers,body)=>{
   if(url.endsWith('/dns/blocking')&&method==='POST')wrote++;
   const r=await fetch(url,{method,headers,body,redirect:'manual',signal:AbortSignal.timeout(6000)});
   return {status:r.status,read:()=>r.text()};
 });
 assert.equal((await f.state()).enabled,true);dns();
 assert.ok((await f.summary()).total!==null);
-assert.equal(typeof (await f.history()).length,'number');
-assert.ok(Array.isArray(await f.rank(false)));
-assert.ok(Array.isArray(await f.rank(true)));
 const timed=await f.set({enabled:false,seconds:6});assert.equal(timed.result,'CONFIRMED');
 assert.ok(timed.state?.seconds&&timed.state.seconds<=6);dns();
 assert.equal((await f.set({enabled:false,seconds:180})).result,'NOT CHANGED');
@@ -52,4 +49,4 @@ assert.equal(manual.result,'CONFIRMED');assert.deepEqual(manual.state,{enabled:f
 assert.equal((await f.set({enabled:true,seconds:null})).result,'CONFIRMED');
 assert.equal((await f.state()).enabled,true);
 await f.logout();
-console.log('Real isolated Pi-hole with generated application password and app_sudo=false: authenticated reads, summary/history/top lists, timed pause/expiry, no timer reset, indefinite pause and manual resume passed. DNS answered during both pauses.');
+console.log('Real isolated Pi-hole with generated application password and app_sudo=false: authenticated reads, aggregate summary, timed pause/expiry, no timer reset, indefinite pause and manual resume passed. DNS answered during both pauses.');

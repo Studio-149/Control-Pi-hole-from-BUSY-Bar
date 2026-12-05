@@ -30,7 +30,7 @@ try{
  async function key(k,n=1){for(let i=0;i<n;i++){await request('/api/input?key='+k,'POST');await wait(190);}await wait(330);}
  async function until(fn,ms=12000){const t=Date.now()+ms;while(Date.now()<t){if(await fn())return true;await wait(170);}return false;}
  async function setting(values){const u='/api/apps/settings?app_id='+id;const v=await(await request(u)).json();await request(u,'PUT',{version:v.version,values});}
- const input={address:'http://'+host+':'+f.port+'/proxy/admin/',password:'synthetic-only',plain_http:true,show_names:true};
+ const input={address:'http://'+host+':'+f.port+'/proxy/admin/',password:'synthetic-only',plain_http:true};
  ok((await(await request('/api/version')).json()).api_semver==='27.16.0','stock firmware/API');
  await cli('app','install',archive);await cli('app','run',id);await wait(1800);
  await shot('01-setup');
@@ -41,12 +41,16 @@ try{
  await setting(input);await key('start');
  ok(await until(()=>f.paths.includes('GET /proxy/api/stats/summary')),'read-only setup refresh and summary');
  await wait(900);const active=await screen();await shot('02-overview');ok(f.writes.length===0,'read-only setup leaves blocking untouched');
- await key('up',2);
- ok(await until(()=>f.paths.includes('GET /proxy/api/history')),'history fetched on demand');await wait(550);await shot('03-chart');
+ const headline=async()=>{
+  const rear=await screen(1);
+  return Buffer.concat(Array.from({length:15},(_,y)=>rear.subarray(y*80,y*80+45)));
+ };
+ const overview=await headline();
  await key('up');
- ok(await until(()=>f.paths.includes('GET /proxy/api/stats/top_domains?blocked=true&count=3')),'bounded blocked-domain view');await wait(550);await shot('04-top-blocked');
+ ok(await until(async()=>!(await headline()).equals(overview)),'wheel opens aggregate DNS traffic');
+ await shot('03-traffic');
  await key('up');
- ok(await until(()=>f.paths.includes('GET /proxy/api/stats/top_clients?count=3')),'bounded clients view');await wait(450);
+ ok(await until(async()=>(await headline()).equals(overview)),'wheel wraps directly back to Overview');
  await key('ok');await key('ok');await shot('05-confirm');await key('back');
  ok(f.writes.length===0,'Back cancels confirmation');
  await key('ok');await key('ok');
@@ -80,5 +84,7 @@ try{
  ok(await until(async()=> (await screen()).equals(active)),'front automatically recognizes externally resumed blocking');
  await shot('10-recovered');
  await key('back');await wait(850);
+ const allowed=new Set(['GET /proxy/api/dns/blocking','POST /proxy/api/dns/blocking','GET /proxy/api/stats/summary','POST /proxy/api/auth','DELETE /proxy/api/auth']);
+ ok(f.paths.every(path=>allowed.has(path)),'entire run uses only auth, blocking and aggregate summary endpoints');
  const bytes=await readFile(archive);await writeFile(join(output,'report.json'),JSON.stringify({firmware:'1.5.1',checks,writes:f.writes,packageBytes:bytes.length},null,2));
 }finally{await s?.stop();await f.close();await rm(data,{recursive:true,force:true});}

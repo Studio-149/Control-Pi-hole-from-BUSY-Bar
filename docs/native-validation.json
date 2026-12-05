@@ -7,9 +7,8 @@
     "bad credential does not change blocking",
     "read-only setup refresh and summary",
     "read-only setup leaves blocking untouched",
-    "history fetched on demand",
-    "bounded blocked-domain view",
-    "bounded clients view",
+    "wheel opens aggregate DNS traffic",
+    "wheel wraps directly back to Overview",
     "Back cancels confirmation",
     "30-second pause sent exactly once",
     "front keeps all four stats during timed pause",
@@ -23,7 +22,8 @@
     "indefinite pause without retry after lost acknowledgement",
     "front keeps all four stats while blocking is manually off",
     "offline refresh sends no blocking change",
-    "front automatically recognizes externally resumed blocking"
+    "front automatically recognizes externally resumed blocking",
+    "entire run uses only auth, blocking and aggregate summary endpoints"
   ],
   "writes": [
     {
@@ -43,5 +43,5 @@
       "timer": null
     }
   ],
-  "packageBytes": 14571
+  "packageBytes": 13574
 }
