@@ -3,7 +3,7 @@ sourcecode:
   type: git
   location:
     origin: https://github.com/Studio-149/Control-Pi-hole-from-BUSY-Bar.git
-    commit_sha: 124cc3409b0106878abe552707a0d4ee474d1b7e
+    commit_sha: 2f3da6b657f1cfceccff64619c3c6b95625c1329
 category: dev-monitoring
 short_description: "Watch Pi-hole v6 DNS stats and pause or resume blocking from your BUSY Bar."
 description: "See four Pi-hole v6 metrics at a glance: total queries, blocked queries, block rate, and domains on your lists. The front frame is green while blocking is on, red while it is off, and drains clockwise during a timed pause. The front marks stale statistics separately from the blocking state. Press Start/Pause to choose a duration or review resuming blocking. Both displays show the choice before you confirm.\n\nSet up the Bar with the URL of your existing Pi-hole and an application password. The app connects directly to Pi-hole, with no companion service, Studio 149 account, or telemetry. Prefer trusted HTTPS. Plain HTTP is opt-in for trusted local networks only. This is a third-party app, not affiliated with Pi-hole or BUSY. [Privacy and network use](https://github.com/Studio-149/Control-Pi-hole-from-BUSY-Bar/blob/main/docs/PRIVACY.md)."
