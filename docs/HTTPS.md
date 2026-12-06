@@ -15,11 +15,13 @@ A repeatable check runs the installed app in the official emulator with firmware
 | Explicit local HTTP with opt-in, reference fixture | One unauthenticated GET to the synthetic proxy path received 404 and showed **NOT PI-HOLE**. | HTTPS trust or security. |
 | Publicly trusted HTTPS, stock JS runtime in official emulator | The exact app showed the same **NOT PI-HOLE** screen after the credential-free request, not the offline screen. | Pi-hole authentication or dashboard data over trusted HTTPS. |
 | Disposable local self-signed HTTPS, same runtime | Emulator logged TLS failure and the fixture observed a failed handshake and no HTTP request, login or downgrade. | Physical Bar rejection of the same certificate. |
-| Physical BUSY Bar | This fixture does not install or run on physical hardware. The separate physical HTTP playtest does not qualify HTTPS. | **Trusted, authenticated Pi-hole HTTPS on physical hardware remains unverified.** |
+| Physical BUSY Bar, separate Pi-hole FTL 6.9 fixture | Official firmware 1.5.1 negotiated TLS 1.3, handled the authentication challenge, signed in with a dedicated application password, and loaded blocking status and aggregate metrics. Both displays rendered the dashboard. | Does not qualify the existing household Pi-hole's self-signed HTTPS endpoint. |
 
 The emulator runs the stock JS runtime but uses host Node/OpenSSL to implement network TLS with the firmware root bundle. The physical Bar uses mbedTLS. TLS protocol negotiation, certificate-chain building, routing, and device DNS can differ; a successful browser, host curl, or emulator call is not a physical-Bar pass. See the [official emulator networking implementation](https://github.com/busy-app/busybar-emulator/blob/dc97750700d5a8921d7b34a598b786bbd9381139/packages/server/http-client.mjs) and [Pi-hole authentication docs](https://docs.pi-hole.net/api/auth/).
 
-To rerun from the repository root with Node 24, OpenSSL, and the official emulator checkout:
+The physical test used the 1.0.0 app binary with only its temporary app ID and display name changed, leaving the owner's installed copy and settings untouched. A temporary LAN-only TLS listener presented a trusted certificate and forwarded only authenticated reads and session requests to a disposable Pi-hole. The test recorded a 401 challenge, then 200 responses for authentication, blocking status, and summary; it sent no blocking write. The temporary app, test container, DNS records, and local certificate materials were removed and the certificate revoked.
+
+To rerun the emulator check from the repository root with Node 24, OpenSSL, and the official emulator checkout:
 
 ```sh
 npm run build

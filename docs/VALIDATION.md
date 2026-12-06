@@ -6,7 +6,7 @@
 - Disposable Pi-hole FTL interoperability: `bash test/real-ftl.sh` on an isolated ARM64 test computer with Docker and Node 24. That script creates an ephemeral container and fixture credential, binds Web API access to host loopback only, publishes no DNS port, and removes the container on exit. Never substitute your production Pi-hole for this test.
 - Pauses POST only to `/api/dns/blocking` with an explicit boolean and seconds or null. No service stop, network scan, or production topology change. No automatic replay after a lost response. Status is re-read and missing statistics display as unknown.
 - Firmware's stock request path is used for TLS and takes no trust override. The core native smoke uses a synthetic HTTP endpoint with explicit opt-in; see [HTTPS](HTTPS.md) for separate test coverage and the physical TLS limitation. The authentication fixture is not evidence that every external proxy and app-password configuration is compatible.
-- Physical integration was verified using trusted-LAN HTTP on 0.9.0. Physical trusted HTTPS against a Pi-hole with a supported certificate remains unverified. No upstream submission authorized.
+- Physical integration was verified using trusted-LAN HTTP on 0.9.0. The physical trusted HTTPS test used a separate Pi-hole fixture, described below. No upstream submission authorized.
 
 ## 0.1.0 results
 
@@ -79,4 +79,4 @@
 
 - Carries forward the reviewed 0.9.1 fixes. Clean build on Node 24.16.0, typecheck, 13 focused tests, [40 native emulator checks](native-validation.json), and 54 applicable local Catalog preflight checks passed. The [separate HTTPS results](https-validation.json) record the exact tested 1.0.0 archive.
 - Installed that 1.0.0 archive on a physical BUSY Bar running 1.5.1. The existing trusted-LAN HTTP settings and other installed apps were retained. Confirmed the live four-tile front and rear overview with no blocking write; launch to observed live dashboard was 4.57 seconds in this single smoke run.
-- Trusted HTTPS and self-signed rejection were verified in the official emulator. Authenticated HTTPS on the physical Bar is still unverified: the existing physical Pi-hole installation does not present a firmware-trusted certificate. No verification bypass or change to household infrastructure was made.
+- Trusted HTTPS and self-signed rejection were verified in the official emulator. The physical Bar also authenticated successfully to a separate disposable Pi-hole FTL 6.9 over trusted TLS 1.3, then displayed its blocking state and aggregate metrics. The diagnostic build differed from 1.0.0 only in app ID and name to preserve installed settings. See [HTTPS test scope](HTTPS.md). The household instance's HTTPS presents a self-signed chain and was not switched. No verification bypass or household DNS change was made.
