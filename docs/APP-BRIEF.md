@@ -27,12 +27,14 @@ A setup test must not change blocking. Make errors actionable: invalid address, 
 
 Serialize remote calls; poll blocking state on a useful human timescale and fetch the aggregate summary less often. Bound response sizes and memory, handle auth failures with backoff, and keep input responsive. Confirm direct native networking early on the actual device.
 
-## Release gate
+## Release verification
 
-- [ ] Independent locked build, typecheck and tests.
-- [ ] Fixture and isolated Pi-hole tests: timed/custom and indefinite pauses, manual resume, expiry, external changes, failure and lost acknowledgement, restart during pause, auth expiry, offline recovery.
-- [ ] Clean installation with public setup guide; correct bad address/credential and reconnect.
-- [ ] Direct physical Bar connection with development services stopped; verify read-only live status and stats first.
-- [ ] Check DNS continues to answer in isolated pause tests.
-- [ ] Verify native art and controls on both displays; capture synthetic data for catalog media.
-- [ ] Document supported versions, actual setup, credential handling, privacy and limitations; no submission without authorization.
+See [validation evidence](VALIDATION.md) for which build and environment covered each check. The physical LAN result used 0.9.0 over HTTP; the final patch is separately qualified in the stock emulator. This is not the author or contest declaration.
+
+- [x] Independent locked build, typecheck and tests.
+- [x] Fixture and isolated Pi-hole tests: timed/custom and indefinite pauses, manual resume, expiry, external changes, failure and lost acknowledgement, restart during pause, auth expiry, offline recovery.
+- [x] Clean installation with public setup guide; correct bad address/credential and reconnect.
+- [x] Direct physical Bar connection with development services stopped; verify read-only live status and stats first.
+- [x] Check DNS continues to answer in isolated pause tests.
+- [x] Verify native art and controls on both displays; capture synthetic data for catalog media.
+- [x] Document supported versions, actual setup, credential handling, privacy and limitations; no submission without authorization.

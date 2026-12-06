@@ -1,7 +1,7 @@
 import http from 'node:http';
 export async function fixture(host) {
  const writes=[],paths=[];
- let expires=0, enabled=true, blockedIndefinitely=false, fail=false, valid=false, lost=false, redirected=false;
+ let expires=0, enabled=true, blockedIndefinitely=false, fail=false, failStats=false, valid=false, lost=false, redirected=false;
  const sid='MockSidTestOnly-012345';
  const change=(blocking,timer)=>{enabled=blocking;expires=!blocking&&timer?Date.now()+timer*1000:0;blockedIndefinitely=!blocking&&!timer;};
  const block=()=>{if(expires&&expires<=Date.now()){expires=0;enabled=true;}
@@ -27,9 +27,9 @@ export async function fixture(host) {
    }
    return reply(200,block());
   }
-  if(path==='/proxy/api/stats/summary')return reply(200,{queries:{total:28436,blocked:4031,percent_blocked:14.17,forwarded:15642,cached:8763},clients:{active:14},gravity:{domains_being_blocked:118943}});
+  if(path==='/proxy/api/stats/summary')return failStats?reply(503,{}):reply(200,{queries:{total:28436,blocked:4031,percent_blocked:14.17,forwarded:15642,cached:8763},clients:{active:14},gravity:{domains_being_blocked:118943}});
   reply(404,{});
  });
  await new Promise((ok,no)=>{server.once('error',no);server.listen(0,host,ok);});
- return {port:server.address().port,writes,paths,block,change,expire:()=>valid=false,fail:v=>fail=v,lost:()=>lost=true,redirect:v=>redirected=v,close:()=>new Promise(r=>server.close(r))};
+ return {port:server.address().port,writes,paths,block,change,expire:()=>valid=false,fail:v=>fail=v,failStats:v=>failStats=v,lost:()=>lost=true,redirect:v=>redirected=v,close:()=>new Promise(r=>server.close(r))};
 }

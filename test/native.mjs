@@ -35,12 +35,14 @@ try{
  await cli('app','install',archive);await cli('app','run',id);await wait(1800);
  await shot('01-setup');
  ok(f.paths.length===0,'fresh install makes no external request');
- await setting({...input,password:'invalid'});await key('start');
+ await setting({...input,password:'invalid'});await key('ok');
  ok(await until(()=>f.paths.filter(x=>x==='POST /proxy/api/auth').length===1),'wrong credential rejected after read challenge');
  ok(f.writes.length===0,'bad credential does not change blocking');
  await setting(input);await key('start');
  ok(await until(()=>f.paths.includes('GET /proxy/api/stats/summary')),'read-only setup refresh and summary');
- await wait(900);const active=await screen();await shot('02-overview');ok(f.writes.length===0,'read-only setup leaves blocking untouched');
+ const frameGreen=frame=>frame.subarray(0,3).equals(Buffer.from([60,87,40]));
+ ok(await until(async()=>frameGreen(await screen())),'explicit Setup returns to live dashboard after successful Start retry');
+ const active=await screen();await shot('02-overview');ok(f.writes.length===0,'read-only setup leaves blocking untouched');
  const headline=async()=>{
   const rear=await screen(1);
   return Buffer.concat(Array.from({length:15},(_,y)=>rear.subarray(y*80,y*80+45)));
@@ -49,6 +51,14 @@ try{
  await key('up',2);await key('down');
  ok((await headline()).equals(overview)&&(await screen()).equals(active),'turning the wheel at home leaves the dashboard unchanged');
  ok(f.writes.length===0,'dashboard wheel motion never sends a blocking command');
+ f.failStats(true);await key('ok');await key('up',2);await key('ok');
+ const greenButNotLive=async()=>{const frame=await screen();return frameGreen(frame)&&!frame.equals(active)&&
+   frame.subarray((3*72+12)*3,(3*72+12)*3+3).equals(Buffer.from([0,0,0]));};
+ ok(await until(greenButNotLive),'failed statistics suppress cached front figures while green blocking remains current');
+ await shot('03-stats-stale');
+ ok(f.writes.length===0,'partial statistics failure and refresh are read-only');
+ f.failStats(false);await key('ok');await key('up',2);await key('ok');
+ ok(await until(async()=> (await screen()).equals(active)),'front restores four metrics after summary recovers');
  await key('start');await shot('04-duration');
  const duration=await headline();
  ok(!duration.equals(overview)&&f.writes.length===0,'Start opens duration selection without writing');
@@ -107,7 +117,12 @@ try{
  f.fail(false);f.change(false,3);await key('start');await wait(4500);
  ok(await until(async()=> (await screen()).equals(active)),'front automatically recognizes externally resumed blocking');
  await shot('10-recovered');
- await key('back');await wait(850);
+ // Observe the runtime, not pixels or a fixed sleep: clearing the display is not quitting.
+ const launcher=async()=>(await(await request('/_emu/state')).json()).running;
+ ok((await launcher())?.id===id,'Pi-hole app is running before Back');
+ await request('/_emu/press?key=back','POST');
+ ok(await until(async()=>await launcher()===null,5000),'one short Back from home terminates the native app');
+ ok(f.writes.length===4,'exiting does not send a blocking change');
  const allowed=new Set(['GET /proxy/api/dns/blocking','POST /proxy/api/dns/blocking','GET /proxy/api/stats/summary','POST /proxy/api/auth','DELETE /proxy/api/auth']);
  ok(f.paths.every(path=>allowed.has(path)),'entire run uses only auth, blocking and aggregate summary endpoints');
  const bytes=await readFile(archive);await writeFile(join(output,'report.json'),JSON.stringify({firmware:'1.5.1',checks,writes:f.writes,packageBytes:bytes.length},null,2));

@@ -46,11 +46,13 @@ const errorLines:Record<Problem, string[]> = {
 let view:View="home", selected=0, minutes=10, queued:Command|undefined, acceptedCommand:Command|undefined;
 let durationIndex=0, durationBack:View="home", confirmBack:View="home";
 let cfg:Config|undefined, client:ReturnType<typeof api>|undefined;
-let status:Blocking|undefined, since=0, lastStats=0;
+let status:Blocking|undefined, since=0, lastStatsAttempt=0, statsSince=0;
+const statsEvery=30000, statsMaxAge=45000;
 let metrics:Summary|undefined, pauseMeter:PauseMeter|undefined;
 let lastIssue:Problem|undefined, statsIssue=false, busy=false, loading=true, running=true, pendingCheck=false, checking=false, changeInFlight=false;
 let notice="", noticeUntil=0, nextPoll=0, settingsLoad=true, ignoreUntil=0;
 let drawInFlight=false, redraw=false, acknowledged:Record<string,string>={}, drawNext=0, detached=()=>{};
+function statsStale(now:number){return !!metrics&&(statsIssue||now-statsSince>statsMaxAge);}
 function noticeFor(text:string){notice=text;noticeUntil=Date.now()+6500;}
 function accept(value:Blocking, detect=true, duration?:number){
  const now=Date.now();
@@ -64,7 +66,7 @@ function accept(value:Blocking, detect=true, duration?:number){
 async function requestCycle(command?:Command){
  if(!running||busy)return;
  busy=true;pendingCheck=false;changeInFlight=!!command;
- const load=settingsLoad;settingsLoad=false;
+ const load=settingsLoad, fromSetup=load&&view==="setup";settingsLoad=false;
  if(load){checking=true;paint();}
  if(command)paint();
  try {
@@ -79,7 +81,7 @@ async function requestCycle(command?:Command){
       const res=await fetch(url,{method,headers,body,redirect:"manual"});
       return {status:res.status,read:()=>res.text()};
     });
-    status=metrics=pauseMeter=undefined; since=lastStats=0;statsIssue=false;
+    status=metrics=pauseMeter=undefined; since=lastStatsAttempt=statsSince=0;statsIssue=false;
    }
   }
   if(!running)return;
@@ -93,10 +95,11 @@ async function requestCycle(command?:Command){
   if(!running)return;
   const now=Date.now();
   nextPoll=now+(status?.seconds!==null&&status?.seconds!==undefined&&status.seconds<=15?2500:6000);
-  if(lastIssue===undefined&&now-lastStats>30000){
-   lastStats=now;
-   try{metrics=await client.summary();statsIssue=false;}catch{statsIssue=true;}
+  if(lastIssue===undefined&&(load||now-lastStatsAttempt>=statsEvery)){
+   lastStatsAttempt=now;
+   try{metrics=await client.summary();statsSince=Date.now();statsIssue=false;}catch{statsIssue=true;}
   }
+  if(running&&fromSetup&&view==="setup"&&!lastIssue)view="home";
  }catch(e){lastIssue=problem(e);nextPoll=Date.now()+(lastIssue==="AUTH FAILED"||lastIssue==="WAIT & RETRY"?30000:8000);}
  finally{
    busy=false;loading=false;checking=false;changeInFlight=false;
@@ -109,17 +112,17 @@ function refresh(withSettings=false){if(withSettings)settingsLoad=true;if(busy){
 function xpm(rows:string[], palette:string[]){
  return ["! XPM2",rows[0].length+" "+rows.length+" "+palette.length+" 1",...palette,...rows].join("\n");
 }
-function tileBitmap(tiles:boolean, stale:boolean){
+function tileBitmap(tiles:boolean){
  const rows:string[]=[];
  for(let y=0;y<15;y++){
   if(tiles&&(y<7||y>=8)){
    const row=y<7?0:2;
-   rows.push((stale?"s":String(row)).repeat(35)+"."+(stale?"s":String(row+1)).repeat(35)+".");
+   rows.push(String(row).repeat(35)+"."+String(row+1).repeat(35)+".");
   }else rows.push(".".repeat(72));
  }
- return xpm(rows,[". c #000000","s c #222222",...cards.map((c,i)=>i+" c "+c.bg.slice(0,7))]);
+ return xpm(rows,[". c #000000",...cards.map((c,i)=>i+" c "+c.bg.slice(0,7))]);
 }
-const tileLayers=[tileBitmap(false,false),tileBitmap(true,false),tileBitmap(true,true)];
+const tileLayers=[tileBitmap(false),tileBitmap(true)];
 const band=(pixels:string,tint:string)=>xpm([pixels],[". c #000000","e c "+tint.slice(0,7)]);
 const neutralBand=band("e".repeat(72),slate);
 // Retain the four thin sides independently. A timer step only sends changed sides.
@@ -155,15 +158,17 @@ function snapshot():Elements{
  const tint=stale||!status?slate:status.enabled?green:timed?amber:red;
  const frame=stale||!status?neutralFrame:status.enabled?onFrame:timed?timerFrame(remainingSteps(pauseMeter,now)):offFrame;
  const nativeHome=view==="home"&&!!status&&!loading;
- const tileFront=view==="home"&&!!status&&!!metrics;
+ const oldStats=statsStale(now);
+ const tileFront=nativeHome&&!!metrics&&!oldStats&&!stale;
+ const frontWarning=nativeHome?(stale?"OFFLINE":oldStats?"STATS STALE":!metrics&&statsIssue?"NO STATS":undefined):undefined;
  const values=[short(metrics?.total),short(metrics?.blocked),metrics?.percent==null?"--":metrics.percent.toFixed(1)+"%",short(metrics?.gravity)];
  const precise=[grouped(metrics?.total),grouped(metrics?.blocked),values[2],grouped(metrics?.gravity)];
  const frontAction=view==="menu"?frontActions[selected]:view==="duration"?frontDurations[durationIndex]:view==="confirm"?frontReview(queued):undefined;
- const miniTitle=frontAction??title;
+ const miniTitle=frontAction??frontWarning??title;
  const e:Elements=[
-  {type:"xpmbitmap",id:"front-layer",x:0,y:0,data:tileLayers[tileFront?stale?2:1:0],z_index:0},
+  {type:"xpmbitmap",id:"front-layer",x:0,y:0,data:tileLayers[tileFront?1:0],z_index:0},
   ...frame,
-  {type:"text",id:"state",text:tileFront?" ":view==="custom"?minutes+" MIN":view==="setup"?"SETUP":miniTitle,font:miniTitle.length<9&&view==="home"?"bold":"small",x:36,y:miniTitle.length<9&&view==="home"?2:5,align:"top_mid",color:tint,z_index:2},
+  {type:"text",id:"state",text:tileFront?" ":view==="custom"?minutes+" MIN":view==="setup"?"SETUP":miniTitle,font:miniTitle.length<9&&view==="home"?"bold":"small",x:36,y:miniTitle.length<9&&view==="home"?2:5,align:"top_mid",color:frontWarning?slate:tint,z_index:2},
   {type:"rectangle",id:"rear-bg",display:"back",x:0,y:0,width:148,height:80,fill:"solid",fill_colors:[black],border_width:0,z_index:0}
  ];
  const frontText=(id:string,text:string,x:number,y:number,color:string,right=false)=>e.push({
@@ -171,7 +176,7 @@ function snapshot():Elements{
  for(let i=0;i<4;i++){
    const x=i%2*36, y=i<2?1:8, card=cards[i];
    frontText("fl"+i,tileFront?card.mark:"",x+2,y,card.ink);
-   frontText("fv"+i,tileFront?values[i]:"",x+33,y,stale?grey:white,true);
+   frontText("fv"+i,tileFront?values[i]:"",x+33,y,white,true);
  }
  const line=(id:string,text:string,y:number,color=grey,x=3, right=false,bold=false)=>e.push({type:"text",id,display:"back",text:text||" ",font:bold?"bold":"small",color,x,y,align:right?"top_right":"top_left",z_index:2});
  const rule=(id:string,x:number,y:number,width:number,height:number,color:string)=>e.push({type:"rectangle",id,display:"back",x,y,width,height,fill:"solid",fill_colors:[color],border_width:0,z_index:1});
@@ -184,7 +189,7 @@ function snapshot():Elements{
    const x=3+(i%2)*72, y=i<2?20:43;
    rule("rear-card"+i,x,y,nativeHome?69:1,nativeHome?21:1,nativeHome?"#222222FF":"#00000000");
    line("rear-label"+i,nativeHome?cards[i].label:"",y+1,grey,x+3);
-   line("rear-value"+i,nativeHome?precise[i]:"",y+8,white,x+3,false,true);
+   line("rear-value"+i,nativeHome?precise[i]:"",y+8,oldStats||stale?grey:white,x+3,false,true);
  }
  if(view==="setup"||!status&&!loading&&view==="home"){ui(errorLines[lastIssue??"SETUP"]);line("rear-foot","BACK  Exit",70,grey);}
  else if(view==="menu"){ui(["> "+actions[selected],"  "+actions[wrap(selected+1,actions.length)],"  "+actions[wrap(selected+2,actions.length)],"TURN Select / OK Open"]);line("rear-foot","BACK  Cancel",70);}
@@ -200,7 +205,7 @@ function snapshot():Elements{
  } else if(view==="custom"){ui([minutes+" minutes","TURN  Change duration","START  Step 15 minutes","OK  Review pause"]);line("rear-foot","BACK  Cancel",70);}
  else{
    ui(["","","",""]);
-   line("rear-foot",stale?"Stale / "+Math.floor((now-since)/1000)+"s  START Retry":now<noticeUntil?notice:statsIssue?"Stats unavailable":status&&!status.enabled?"START Enable / OK Actions":"START Pause / OK Actions",70,now<noticeUntil?white:grey);
+   line("rear-foot",stale?"Stale / "+Math.floor((now-since)/1000)+"s  START Retry":oldStats?"Stats stale / "+Math.floor((now-statsSince)/1000)+"s":statsIssue?"Stats unavailable":now<noticeUntil?notice:status&&!status.enabled?"START Enable / OK Actions":"START Pause / OK Actions",70,now<noticeUntil?white:grey);
  }
  return e;
 }
@@ -211,7 +216,7 @@ function paint(fromClock=false){
   const now=Date.now();
   const secs=status&&!status.enabled&&status.seconds!==null?Math.max(0,Math.ceil(status.seconds-(now-since)/1000)):-1;
   const age=status&&(lastIssue||now-since>21000)?Math.floor((now-since)/1000):-1;
-  const stamp=secs+"/"+remainingSteps(pauseMeter,now)+"/"+age+"/"+(now<noticeUntil)+"/"+(now<drawNext);
+  const stamp=secs+"/"+remainingSteps(pauseMeter,now)+"/"+age+"/"+(statsStale(now)?Math.floor((now-statsSince)/1000):-1)+"/"+(now<noticeUntil)+"/"+(now<drawNext);
   if(stamp===lastClock&&Object.keys(acknowledged).length>0)return;
   lastClock=stamp;
  }

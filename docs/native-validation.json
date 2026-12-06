@@ -6,9 +6,13 @@
     "wrong credential rejected after read challenge",
     "bad credential does not change blocking",
     "read-only setup refresh and summary",
+    "explicit Setup returns to live dashboard after successful Start retry",
     "read-only setup leaves blocking untouched",
     "turning the wheel at home leaves the dashboard unchanged",
     "dashboard wheel motion never sends a blocking command",
+    "failed statistics suppress cached front figures while green blocking remains current",
+    "partial statistics failure and refresh are read-only",
+    "front restores four metrics after summary recovers",
     "Start opens duration selection without writing",
     "front changes from the preset to Custom as the wheel turns",
     "front returns to the first preset on reverse",
@@ -33,6 +37,9 @@
     "indefinite pause shows a complete dim red outline",
     "offline refresh sends no blocking change",
     "front automatically recognizes externally resumed blocking",
+    "Pi-hole app is running before Back",
+    "one short Back from home terminates the native app",
+    "exiting does not send a blocking change",
     "entire run uses only auth, blocking and aggregate summary endpoints"
   ],
   "writes": [
@@ -53,5 +60,5 @@
       "timer": null
     }
   ],
-  "packageBytes": 15013
+  "packageBytes": 15204
 }
