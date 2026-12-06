@@ -1,6 +1,6 @@
 # Verification
 
-- Native app ID: `dev.studio149.piholecontrol`. Current candidate 0.9.1.
+- Native app ID: `dev.studio149.piholecontrol`. Current candidate 1.0.0.
 - Build from locked dependencies on Node 24, including typecheck and focused tests.
 - Stock BUSY emulator firmware 1.5.1 / API 27.16.0. Run `BUSY_EMULATOR_DIR=/path/to/busybar-emulator node test/native.mjs` after building. The smoke starts an isolated emulator, explicitly allows only the ephemeral port of its synthetic service, drives real wheel/button input, and writes screenshot evidence under `.busy-test/`. It never uses a live Pi-hole.
 - Disposable Pi-hole FTL interoperability: `bash test/real-ftl.sh` on an isolated ARM64 test computer with Docker and Node 24. That script creates an ephemeral container and fixture credential, binds Web API access to host loopback only, publishes no DNS port, and removes the container on exit. Never substitute your production Pi-hole for this test.
@@ -74,3 +74,9 @@
 - Node 24.16.0 clean locked build, typecheck, 13 focused tests, 40 [stock emulator checks](native-validation.json), and all 54 applicable local Catalog preflight checks passed. The emulator verified actual launcher exit after a short Back press, with no blocking write. The Catalog's hosted checks and author attestations are separate.
 - On PiCodex, an isolated ARM64 Pi-hole FTL 6.9 with a generated application password passed stats, timed and indefinite pauses, expiry, manual resume and live DNS inside the fixture. The install archive was checked for the exact MIT texts of both bundled dependencies, BUSY TypeScript library and openapi-fetch.
 - The [separate HTTPS run](https-validation.json) on the same tested archive reached a public trusted TLS origin without credentials and rejected a self-signed local endpoint before application data, without downgrade. This qualifies the [emulator transport](HTTPS.md), not authenticated Pi-hole HTTPS on a physical Bar. No release patch was installed on the home Bar and no household settings changed.
+
+## 1.0.0: initial public candidate
+
+- Carries forward the reviewed 0.9.1 fixes. Clean build on Node 24.16.0, typecheck, 13 focused tests, [40 native emulator checks](native-validation.json), and 54 applicable local Catalog preflight checks passed. The [separate HTTPS results](https-validation.json) record the exact tested 1.0.0 archive.
+- Installed that 1.0.0 archive on a physical BUSY Bar running 1.5.1. The existing trusted-LAN HTTP settings and other installed apps were retained. Confirmed the live four-tile front and rear overview with no blocking write; launch to observed live dashboard was 4.57 seconds in this single smoke run.
+- Trusted HTTPS and self-signed rejection were verified in the official emulator. Authenticated HTTPS on the physical Bar is still unverified: the existing physical Pi-hole installation does not present a firmware-trusted certificate. No verification bypass or change to household infrastructure was made.

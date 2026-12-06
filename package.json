@@ -1,7 +1,7 @@
 {
   "name": "dev.studio149.piholecontrol",
   "private": true,
-  "version": "0.9.1",
+  "version": "1.0.0",
   "description": "Direct Pi-hole v6 status, statistics and blocking controls.",
   "author": "Studio 149",
   "type": "module",

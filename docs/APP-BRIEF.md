@@ -29,7 +29,7 @@ Serialize remote calls; poll blocking state on a useful human timescale and fetc
 
 ## Release verification
 
-See [validation evidence](VALIDATION.md) for which build and environment covered each check. The physical LAN result used 0.9.0 over HTTP; the final patch is separately qualified in the stock emulator. This is not the author or contest declaration.
+See [validation evidence](VALIDATION.md) for which build and environment covered each check. The 1.0.0 physical LAN result used explicitly opted-in HTTP; see HTTPS.md for the separately qualified emulator transport. This is not the author or contest declaration.
 
 - [x] Independent locked build, typecheck and tests.
 - [x] Fixture and isolated Pi-hole tests: timed/custom and indefinite pauses, manual resume, expiry, external changes, failure and lost acknowledgement, restart during pause, auth expiry, offline recovery.

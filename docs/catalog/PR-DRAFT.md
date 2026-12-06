@@ -1,6 +1,6 @@
 # Draft Catalog PR (not filed)
 
-**Title:** Add Control Pi-hole (dev.studio149.piholecontrol) 0.9.1
+**Title:** Add Control Pi-hole (dev.studio149.piholecontrol) 1.0.0
 
 ## Description
 

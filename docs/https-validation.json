@@ -1,7 +1,7 @@
 {
   "firmware": "1.5.1",
   "api": "27.16.0",
-  "archiveSHA256": "117d235452562431a768f814d18e23052ccf6a4b204836027c380e7aac91224f",
+  "archiveSHA256": "345cb12f4ea7f9378781a50cebfaa6b100573dc381d76712dc091a79004fa46f",
   "trustedPublicOrigin": "NOT PI-HOLE (equal to controlled HTTP 404; no credentials)",
   "selfSignedFixture": "TLS handshake failed with no HTTP request, login or downgrade",
   "physicalBar": "Not tested by this fixture"
