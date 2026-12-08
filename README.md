@@ -4,7 +4,7 @@ A standalone, third-party Pi-hole v6 dashboard and blocking controller for BUSY 
 
 ![Original front and rear launcher icons](docs/control-pi-hole-icons.png)
 
-**Status:** 1.0.0 release candidate. Not yet in the BUSY Catalog.
+**Version 1.0.0. Published in the BUSY Apps Catalog on 8 December 2026.** [Official publication receipt](https://github.com/busy-app/busy-apps-catalog/pull/374#issuecomment-7518276496).
 
 ## Connect
 
